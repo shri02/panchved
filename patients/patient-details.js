@@ -734,10 +734,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const name = rawName ? (rawName.charAt(0).toUpperCase() + rawName.slice(1)) : '';
         const rawSev = item.severity ? String(item.severity).trim() : '';
         const sev = rawSev ? (rawSev.charAt(0).toUpperCase() + rawSev.slice(1)) : '';
+        const since = item.since ? String(item.since).trim() : '';
         const notes = item.notes ? String(item.notes).trim() : '';
 
         const meta = [];
         if (sev) meta.push('Severity: ' + sev);
+        if (since) meta.push('Since: ' + since);
         if (notes) meta.push('Notes: ' + notes);
 
         if (meta.length > 0) {
