@@ -1090,6 +1090,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function closeAllApptPopovers() {
+    document.querySelectorAll('.appt-dropdown-menu.show, .appt-status-popover.show').forEach(el => {
+      el.classList.remove('show');
+    });
+  }
+
   window.openPrescriptionForAppointment = function(apptId) {
     closeAllApptPopovers();
     openPrescriptionModal(null, apptId, false);
