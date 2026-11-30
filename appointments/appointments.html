@@ -18,6 +18,291 @@
   <!-- Stylesheets -->
   <link rel="stylesheet" href="../shared/dashboard.css">
   <link rel="stylesheet" href="appointments.css">
+  <style>
+    .rx-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .rx-modal-backdrop.open {
+      display: flex;
+    }
+    .rx-modal-box {
+      position: relative;
+      background: #ffffff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 820px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 28px 32px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.22);
+      color: #1e293b;
+    }
+    .rx-modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: #f1f5f9;
+      border: none;
+      border-radius: 8px;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #475569;
+    }
+    .rx-modal-close:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .rx-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      margin-right: 40px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .prescription-top-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 2px solid #723F1E;
+      margin-bottom: 14px;
+    }
+    .rx-logo-img {
+      height: 44px;
+      width: auto;
+    }
+    .rx-document-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #723F1E;
+      margin: 0;
+    }
+    .rx-date-time-stamp {
+      text-align: right;
+      font-size: 0.85rem;
+      color: #475569;
+    }
+    .rx-date-time-stamp p {
+      margin: 0;
+    }
+    .rx-patient-info-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      background: #faf6ee;
+      border: 1px solid #ece5d9;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+    .rx-clinical-section,
+    .rx-findings-section {
+      margin: 12px 0;
+    }
+    .rx-clinical-row,
+    .rx-findings-row {
+      padding: 6px 0;
+      border-bottom: 1px dashed #e2e8f0;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+    .rx-clinical-row:last-child,
+    .rx-findings-row:last-child {
+      border-bottom: none;
+    }
+    .rx-label,
+    .rx-findings-label {
+      font-weight: 700;
+      color: #475569;
+    }
+    .rx-medication-grid {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 14px 0;
+    }
+    .rx-med-table-header {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.2fr 1fr 1.3fr;
+      gap: 10px;
+      background: #faf6ee;
+      color: #723F1E;
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 10px 14px;
+      border-bottom: 1.5px solid #cbd5e1;
+    }
+    .rx-med-table-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.2fr 1fr 1.3fr;
+      gap: 10px;
+      padding: 10px 14px;
+      font-size: 0.86rem;
+      border-bottom: 1px solid #e2e8f0;
+      align-items: start;
+    }
+    .rx-med-table-row:last-child {
+      border-bottom: none;
+    }
+    .rx-med-mobile-label {
+      display: none;
+    }
+    .rx-footer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1.5px solid #cbd5e1;
+      font-size: 0.86rem;
+    }
+    .rx-doctor-referral {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ref-label {
+      font-size: 0.78rem;
+      color: #64748b;
+    }
+    .ref-doctor {
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .btn-print-rx {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-print-rx:hover {
+      background: #f8fafc;
+    }
+    .btn-view-prescription,
+    .btn-pdf-prescription {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      transition: all 0.15s ease;
+    }
+    .btn-view-prescription:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .btn-pdf-prescription {
+      background: #723F1E;
+      border-color: #723F1E;
+      color: #ffffff;
+    }
+    .btn-pdf-prescription:hover {
+      background: #5D3318;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 12mm 14mm;
+    }
+    @media print {
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #1e293b !important;
+        font-size: 10.5pt !important;
+        line-height: 1.5 !important;
+        height: auto !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body * {
+        visibility: hidden !important;
+      }
+      .app-layout,
+      .mobile-topbar,
+      .sidebar,
+      .sidebar-overlay,
+      .rx-modal-close,
+      .rx-top-bar,
+      .prescription-actions-row,
+      #meetModalBackdrop,
+      #pageLoader {
+        display: none !important;
+      }
+      #apptRxModalBackdrop,
+      #apptRxModalBackdrop * {
+        visibility: visible !important;
+      }
+      #apptRxModalBackdrop {
+        position: static !important;
+        inset: auto !important;
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+      }
+      .rx-modal-box {
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        padding: 18px 22px !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: 1.5px solid #cbd5e1 !important;
+        border-radius: 8px !important;
+        overflow: visible !important;
+      }
+      .rx-medication-grid,
+      .rx-med-table-row,
+      .rx-footer-row {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+    }
+  </style>
 </head>
 <body>
 
@@ -486,7 +771,22 @@
         
         const actionHtml = item.has_prescription
           ? `
-            <div class="rx-action-group">
+            <div class="rx-action-group" style="display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+              <button type="button" class="btn-view-prescription" onclick="openAppointmentPrescriptionModal(${item.id}, ${item.patient_id || 0}, false)" aria-label="View prescription for ${escapeHtml(item.patient_name)}" title="View Prescription">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                View
+              </button>
+              <button type="button" class="btn-pdf-prescription" onclick="openAppointmentPrescriptionModal(${item.id}, ${item.patient_id || 0}, true)" aria-label="Download PDF prescription for ${escapeHtml(item.patient_name)}" title="Download PDF">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                PDF
+              </button>
               <a href="${prescriptionUrl}&mode=edit" class="btn-edit-prescription" aria-label="Edit prescription for ${escapeHtml(item.patient_name)}" title="Edit Prescription">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -807,6 +1107,294 @@
         btn.textContent = origText;
       }
     };
+  </script>
+
+  <!-- Modal: View & Download Prescription -->
+  <div class="rx-modal-backdrop" id="apptRxModalBackdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="rx-modal-box">
+      <button type="button" class="rx-modal-close" onclick="closeAppointmentPrescriptionModal()" aria-label="Close prescription modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="rx-top-bar">
+        <span style="font-size: 0.85rem; font-weight: 600; color: #475569;">Prescription Preview</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn-print-rx" onclick="triggerApptRxPrintOrPdf()">Print</button>
+          <button type="button" class="btn-print-rx" onclick="triggerApptRxPrintOrPdf()" style="background: #723F1E; color: #ffffff; border-color: #723F1E;">Download PDF</button>
+        </div>
+      </div>
+
+      <header class="prescription-top-header">
+        <img src="../assets/logo.svg" alt="Ocayur Logo" class="rx-logo-img" />
+        <h2 class="rx-document-title">PRESCRIPTION</h2>
+        <div class="rx-date-time-stamp">
+          <p id="apptRxDate">--</p>
+          <p id="apptRxTime">--</p>
+        </div>
+      </header>
+
+      <div class="rx-patient-info-row">
+        <span>Patient Name : <strong id="apptRxPatientName">--</strong></span>
+        <span>Gender : <strong id="apptRxGender">--</strong></span>
+        <span>Age : <strong id="apptRxAge">--</strong></span>
+      </div>
+
+      <div id="apptRxVitalsStrip" style="display: none; background: #faf6ee; border: 1px solid #ece5d9; border-radius: 8px; padding: 10px 14px; margin: 10px 0 4px; font-size: 13px; color: #25231f; flex-wrap: wrap; gap: 14px;"></div>
+
+      <section class="rx-clinical-section">
+        <div class="rx-clinical-row"><span class="rx-label">Medical History : </span><span id="apptRxMedHistory">--</span></div>
+        <div class="rx-clinical-row"><span class="rx-label">Symptoms : </span><span id="apptRxSymptoms">--</span></div>
+        <div class="rx-clinical-row"><span class="rx-label">Diagnosis : </span><span id="apptRxDiagnosis">--</span></div>
+      </section>
+
+      <section class="rx-medication-grid" id="apptRxMedicationGrid"></section>
+
+      <section class="rx-findings-section">
+        <div class="rx-findings-row"><span class="rx-findings-label">Examination Findings : </span><span id="apptRxFindings">--</span></div>
+        <div class="rx-findings-row" id="apptRxInvestigationsRow" style="display: none;"><span class="rx-findings-label">Lab Investigations : </span><span id="apptRxInvestigations">--</span></div>
+        <div class="rx-findings-row" id="apptRxLabResultsRow" style="display: none;"><span class="rx-findings-label">Lab Results : </span><span id="apptRxLabResults">--</span></div>
+        <div class="rx-findings-row" id="apptRxProceduresRow" style="display: none;"><span class="rx-findings-label">Procedures : </span><span id="apptRxProcedures">--</span></div>
+        <div class="rx-findings-row" id="apptRxAdviceRow" style="display: none;"><span class="rx-findings-label">Advice &amp; Diet : </span><span id="apptRxAdvice">--</span></div>
+        <div class="rx-findings-row"><span class="rx-findings-label">Notes : </span><span id="apptRxNotes">--</span></div>
+        <div class="rx-findings-row" id="apptRxFollowUpRow" style="display: none;"><span class="rx-findings-label">Follow-up : </span><span id="apptRxFollowUp">--</span></div>
+        <div class="rx-findings-row" id="apptRxReferToRow" style="display: none;"><span class="rx-findings-label">Referred To Doctor : </span><span id="apptRxReferTo">--</span></div>
+      </section>
+
+      <footer class="rx-footer-row">
+        <div class="rx-doctor-referral">
+          <span class="ref-label">Prescribed By:</span>
+          <span class="ref-doctor" id="apptRxDoctorName">--</span>
+          <span id="apptRxDoctorSpec" style="font-size: 0.8rem; color: #64748b;">Ayurvedic Medicine</span>
+          <span id="apptRxDoctorRegNo" style="display: none; font-size: 0.78rem; color: #64748b;"></span>
+          <span id="apptRxDigitalSign" style="display: none; font-size: 0.78rem; font-style: italic; color: #484831;"></span>
+        </div>
+        <div style="font-size: 0.82rem; color: #475569;">
+          <span id="apptRxContactText">+91 7896543210 &nbsp;|&nbsp; care@ocayur.com</span>
+        </div>
+      </footer>
+
+      <div class="prescription-actions-row" style="display: flex; gap: 10px; justify-content: center; margin-top: 18px;">
+        <button type="button" class="btn-print-rx" onclick="triggerApptRxPrintOrPdf()">Print Prescription</button>
+        <button type="button" class="btn-print-rx" onclick="triggerApptRxPrintOrPdf()" style="background: #723F1E; color: #ffffff; border-color: #723F1E;">Download PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function escApptRx(str) {
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    function formatApptRxSymptoms(symptomsData) {
+      if (!symptomsData) return '--';
+      let list = symptomsData;
+      if (typeof list === 'string') {
+        const t = list.trim();
+        if (!t) return '--';
+        if (t.startsWith('[') || t.startsWith('{')) {
+          try { list = JSON.parse(t); } catch (_) { return t; }
+        } else {
+          return t;
+        }
+      }
+      if (Array.isArray(list)) {
+        if (!list.length) return '--';
+        return list.map(item => {
+          if (typeof item === 'string') return item;
+          if (!item || typeof item !== 'object') return '';
+          const name = item.symptom || item.name || '';
+          const meta = [];
+          if (item.severity) meta.push(`Severity: ${item.severity}`);
+          if (item.since) meta.push(`Since: ${item.since}`);
+          if (item.notes) meta.push(`Notes: ${item.notes}`);
+          return meta.length ? `${name} (${meta.join(', ')})` : name;
+        }).filter(Boolean).join(', ') || '--';
+      }
+      return String(symptomsData);
+    }
+
+    window.triggerApptRxPrintOrPdf = function() {
+      const prevTitle = document.title;
+      const pName = (document.getElementById('apptRxPatientName')?.textContent || 'Patient').trim().replace(/\s+/g, '_');
+      const pDate = (document.getElementById('apptRxDate')?.textContent || '').trim().replace(/[\/\s:]+/g, '-');
+      document.title = `Prescription_${pName}${pDate ? '_' + pDate : ''}`;
+      window.print();
+      setTimeout(() => { document.title = prevTitle; }, 500);
+    };
+
+    window.closeAppointmentPrescriptionModal = function() {
+      const backdrop = document.getElementById('apptRxModalBackdrop');
+      if (backdrop) {
+        backdrop.classList.remove('open');
+        backdrop.setAttribute('aria-hidden', 'true');
+      }
+    };
+
+    window.openAppointmentPrescriptionModal = async function(apptId, patId, autoDownload) {
+      const backdrop = document.getElementById('apptRxModalBackdrop');
+      if (!backdrop) return;
+
+      try {
+        const url = `../api/get_prescription.php?appointment_id=${encodeURIComponent(apptId || '')}&patient_id=${encodeURIComponent(patId || '')}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data || !data.has_prescriptions || !data.prescription) {
+          alert('No prescription found for this appointment.');
+          return;
+        }
+
+        const rx = data.prescription;
+        document.getElementById('apptRxDate').textContent = rx.date || '--';
+        document.getElementById('apptRxTime').textContent = rx.time || '--';
+        document.getElementById('apptRxPatientName').textContent = rx.patient_name || '--';
+        document.getElementById('apptRxGender').textContent = rx.gender || '--';
+        document.getElementById('apptRxAge').textContent = rx.age || '--';
+        document.getElementById('apptRxMedHistory').textContent = rx.medical_history || 'None recorded';
+        document.getElementById('apptRxSymptoms').textContent = formatApptRxSymptoms(rx.symptoms);
+        const diagTypeStr = rx.diagnosis_type ? ` [${rx.diagnosis_type}]` : '';
+        document.getElementById('apptRxDiagnosis').textContent = (rx.diagnosis ? rx.diagnosis + (rx.diagnosis_duration ? ` (Duration : ${rx.diagnosis_duration})` : '') : '--') + diagTypeStr;
+        document.getElementById('apptRxFindings').textContent = rx.examination_findings || 'None recorded';
+        document.getElementById('apptRxNotes').textContent = rx.notes || '--';
+        document.getElementById('apptRxDoctorName').textContent = rx.doctor_name || 'Doctor';
+        document.getElementById('apptRxDoctorSpec').textContent = rx.doctor_specialty || 'Ayurvedic Medicine';
+        document.getElementById('apptRxContactText').innerHTML = `${escApptRx(rx.doctor_phone || '+91 7896543210')} &nbsp;|&nbsp; ${escApptRx(rx.doctor_email || 'care@ocayur.com')}`;
+
+        // Vitals
+        const vitalsStrip = document.getElementById('apptRxVitalsStrip');
+        const v = rx.vitals && typeof rx.vitals === 'object' ? rx.vitals : {};
+        const vItems = [];
+        if (v.bp) vItems.push(`<span><strong>BP:</strong> ${escApptRx(v.bp)} mmHg</span>`);
+        if (v.pulse) vItems.push(`<span><strong>Pulse:</strong> ${escApptRx(v.pulse)} bpm</span>`);
+        if (v.temp) vItems.push(`<span><strong>Temp:</strong> ${escApptRx(v.temp)} °F</span>`);
+        if (v.spo2) vItems.push(`<span><strong>SpO2:</strong> ${escApptRx(v.spo2)}%</span>`);
+        if (v.weight) vItems.push(`<span><strong>Weight:</strong> ${escApptRx(v.weight)} kg</span>`);
+        if (v.height) vItems.push(`<span><strong>Height:</strong> ${escApptRx(v.height)} cm</span>`);
+        if (v.bmi) vItems.push(`<span><strong>BMI:</strong> ${escApptRx(v.bmi)}</span>`);
+        if (v.rbs) vItems.push(`<span><strong>RBS:</strong> ${escApptRx(v.rbs)} mg/dL</span>`);
+        if (vItems.length) {
+          vitalsStrip.innerHTML = vItems.join('');
+          vitalsStrip.style.display = 'flex';
+        } else {
+          vitalsStrip.style.display = 'none';
+        }
+
+        // Toggle optional sections
+        const toggleArr = (rId, vId, arr) => {
+          const r = document.getElementById(rId);
+          const el = document.getElementById(vId);
+          if (Array.isArray(arr) && arr.length) {
+            el.textContent = arr.join(', ');
+            r.style.display = '';
+          } else {
+            r.style.display = 'none';
+          }
+        };
+        toggleArr('apptRxInvestigationsRow', 'apptRxInvestigations', rx.investigations);
+        toggleArr('apptRxProceduresRow', 'apptRxProcedures', rx.procedures);
+        toggleArr('apptRxAdviceRow', 'apptRxAdvice', rx.advice);
+
+        const lrRow = document.getElementById('apptRxLabResultsRow');
+        const lrEl = document.getElementById('apptRxLabResults');
+        if (Array.isArray(rx.lab_results) && rx.lab_results.length) {
+          lrEl.textContent = rx.lab_results.map(lr => {
+            const val = [lr.result, lr.status ? `[${lr.status}]` : '', lr.notes].filter(Boolean).join(' ');
+            return val ? `${lr.test}: ${val}` : lr.test;
+          }).join(' | ');
+          lrRow.style.display = '';
+        } else {
+          lrRow.style.display = 'none';
+        }
+
+        const fuRow = document.getElementById('apptRxFollowUpRow');
+        const fuEl = document.getElementById('apptRxFollowUp');
+        const fuParts = [rx.follow_up_date, rx.follow_up_notes].filter(Boolean);
+        if (fuParts.length) {
+          fuEl.textContent = fuParts.join(' — ');
+          fuRow.style.display = '';
+        } else {
+          fuRow.style.display = 'none';
+        }
+
+        const refRow = document.getElementById('apptRxReferToRow');
+        const refEl = document.getElementById('apptRxReferTo');
+        const ref = rx.referral && typeof rx.referral === 'object' ? rx.referral : null;
+        if (ref && (ref.doctor || ref.specialty)) {
+          refEl.textContent = [ref.doctor, ref.specialty ? `(${ref.specialty})` : '', ref.notes ? `— ${ref.notes}` : ''].filter(Boolean).join(' ');
+          refRow.style.display = '';
+        } else {
+          refRow.style.display = 'none';
+        }
+
+        const regEl = document.getElementById('apptRxDoctorRegNo');
+        if (rx.doctor_reg_no) {
+          regEl.textContent = `Reg. No: ${rx.doctor_reg_no}`;
+          regEl.style.display = 'block';
+        } else {
+          regEl.style.display = 'none';
+        }
+
+        const sigEl = document.getElementById('apptRxDigitalSign');
+        if (rx.digital_signature) {
+          sigEl.textContent = rx.digital_signature + (rx.prescription_code ? ` (${rx.prescription_code})` : '');
+          sigEl.style.display = 'block';
+        } else {
+          sigEl.style.display = 'none';
+        }
+
+        // Medications
+        const medGrid = document.getElementById('apptRxMedicationGrid');
+        const meds = (Array.isArray(rx.medications) ? rx.medications : []).filter(m => m && (m.medication || m.name));
+        if (meds.length) {
+          let html = `
+            <div class="rx-med-table-header">
+              <span>Medication</span>
+              <span>Dose</span>
+              <span>Frequency</span>
+              <span>Duration</span>
+              <span>Remarks</span>
+            </div>
+          `;
+          meds.forEach(m => {
+            const nameHtml = escApptRx(m.medication || m.name || '--') + (m.form ? `<br><small style="color:#64748b;">[${escApptRx(m.form)}]</small>` : '');
+            const freqHtml = escApptRx(m.frequency || '--') + (m.timing ? `<br><small style="color:#64748b;">${escApptRx(m.timing)}</small>` : '');
+            html += `
+              <div class="rx-med-table-row">
+                <div><strong>${nameHtml}</strong></div>
+                <div>${escApptRx(m.dose || '--')}</div>
+                <div>${freqHtml}</div>
+                <div>${escApptRx(m.duration || '--')}</div>
+                <div>${escApptRx(m.remarks || '--')}</div>
+              </div>
+            `;
+          });
+          medGrid.innerHTML = html;
+        } else {
+          medGrid.innerHTML = '<div style="text-align:center; padding:18px; color:#64748b; font-style:italic;">No medications prescribed.</div>';
+        }
+
+        backdrop.classList.add('open');
+        backdrop.setAttribute('aria-hidden', 'false');
+
+        if (autoDownload) {
+          setTimeout(() => {
+            triggerApptRxPrintOrPdf();
+          }, 150);
+        }
+      } catch (err) {
+        console.error('Error loading prescription:', err);
+        alert('Could not load prescription details.');
+      }
+    };
+
+    document.getElementById('apptRxModalBackdrop')?.addEventListener('click', (e) => {
+      if (e.target.id === 'apptRxModalBackdrop') {
+        closeAppointmentPrescriptionModal();
+      }
+    });
   </script>
 </body>
 

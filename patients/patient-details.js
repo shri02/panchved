@@ -314,6 +314,27 @@ document.addEventListener('DOMContentLoaded', () => {
                   </span>
                   <span>Change Status</span>
                 </button>
+                ${appt.has_prescription ? `
+                  <button type="button" class="appt-dropdown-item" onclick="openPrescriptionForAppointment(${appt.id})">
+                    <span class="appt-dropdown-item-icon">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                    </span>
+                    <span>View Prescription</span>
+                  </button>
+                  <button type="button" class="appt-dropdown-item" onclick="downloadPrescriptionForAppointment(${appt.id})">
+                    <span class="appt-dropdown-item-icon">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                      </svg>
+                    </span>
+                    <span>Download PDF</span>
+                  </button>
+                ` : ''}
                 <a href="../appointments/add-prescription.html?patient_id=${currentPatientId}&appointment_id=${appt.appointment_id}&id=${appt.id}${appt.has_prescription ? '&mode=edit' : ''}" class="appt-dropdown-item">
                   <span class="appt-dropdown-item-icon">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -817,12 +838,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  async function openPrescriptionModal(selectedRxId = null) {
+  async function openPrescriptionModal(selectedRxId = null, appointmentId = null, autoDownload = false) {
     if (!viewPrescriptionModal || !modalOverlay) return;
 
     try {
       const pId = currentPatientId || currentPatientData?.id || '';
-      const url = '../api/get_prescription.php?patient_id=' + encodeURIComponent(pId) + (selectedRxId ? '&prescription_id=' + encodeURIComponent(selectedRxId) : '');
+      const url = '../api/get_prescription.php?patient_id=' + encodeURIComponent(pId)
+        + (selectedRxId ? '&prescription_id=' + encodeURIComponent(selectedRxId) : '')
+        + (appointmentId ? '&appointment_id=' + encodeURIComponent(appointmentId) : '');
       const response = await fetch(url);
       if (response.ok) {
         const data = await response.json();
@@ -1059,7 +1082,23 @@ document.addEventListener('DOMContentLoaded', () => {
     modalOverlay.classList.add('active');
     viewPrescriptionModal.classList.add('open');
     viewPrescriptionModal.setAttribute('aria-hidden', 'false');
+
+    if (autoDownload) {
+      setTimeout(() => {
+        triggerPrescriptionPrintOrPdf();
+      }, 150);
+    }
   }
+
+  window.openPrescriptionForAppointment = function(apptId) {
+    closeAllApptPopovers();
+    openPrescriptionModal(null, apptId, false);
+  };
+
+  window.downloadPrescriptionForAppointment = function(apptId) {
+    closeAllApptPopovers();
+    openPrescriptionModal(null, apptId, true);
+  };
 
   function closePrescriptionModal() {
     if (viewPrescriptionModal && modalOverlay) {
