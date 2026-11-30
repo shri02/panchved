@@ -53,19 +53,22 @@ if (!empty($orderId) && $config['is_configured']) {
     }
 
     // Check payment attempts
+    $latestAttemptStatus = '';
     $paymentsCheck = cashfreeApiCall('/orders/' . urlencode($orderId) . '/payments', 'GET', null, $config);
     if ($paymentsCheck['success'] && is_array($paymentsCheck['data']) && !empty($paymentsCheck['data'])) {
         // Find successful payment or take the latest
         foreach ($paymentsCheck['data'] as $pItem) {
-            $pStatus = strtoupper(trim((string)($pItem['payment_status'] ?? '')));
-            if ($pStatus === 'SUCCESS') {
+            $pStatusItem = strtoupper(trim((string)($pItem['payment_status'] ?? '')));
+            if ($pStatusItem === 'SUCCESS') {
                 $cfPaymentId = (string)($pItem['cf_payment_id'] ?? '');
                 $bankRefNum = (string)($pItem['bank_reference'] ?? '');
                 $orderStatus = 'PAID';
+                $latestAttemptStatus = 'SUCCESS';
                 break;
             } elseif (empty($cfPaymentId)) {
                 $cfPaymentId = (string)($pItem['cf_payment_id'] ?? '');
                 $bankRefNum = (string)($pItem['bank_reference'] ?? '');
+                $latestAttemptStatus = $pStatusItem;
                 $errorMsg = (string)($pItem['payment_message'] ?? $errorMsg);
             }
         }
@@ -79,6 +82,17 @@ if ($isSimulation) {
 }
 
 $isSuccess = ($orderStatus === 'PAID');
+
+// Determine normalized transaction status: Success, Cancelled, or Failed
+$resolvedTxnStatus = 'Failed';
+if ($isSuccess) {
+    $resolvedTxnStatus = 'Success';
+} elseif (
+    in_array($latestAttemptStatus, ['USER_DROPPED', 'CANCELLED', 'VOID', 'ABORTED'], true) ||
+    in_array($orderStatus, ['CANCELLED', 'TERMINATED', 'EXPIRED', 'ACTIVE'], true)
+) {
+    $resolvedTxnStatus = 'Cancelled';
+}
 
 // Resolve booking parameters from Cashfree order data or session pending
 $amount = floatval($cfOrderData['order_amount'] ?? ($pending['amount'] ?? 0.00));
@@ -106,7 +120,7 @@ if (isset($connection1) && $connection1 && !empty($orderId)) {
                 `raw_response` = VALUES(`raw_response`),
                 `payment_method` = 'Cashfree'");
         if ($insTx) {
-            $pStatus = $isSuccess ? 'Success' : 'Failed';
+            $pStatus = $resolvedTxnStatus;
             $rawJson = json_encode($cfOrderData ?: ['order_id' => $orderId, 'status' => $orderStatus]);
             $amtVal = floatval($amount);
             $wsIdStr = (string)$workshopId;

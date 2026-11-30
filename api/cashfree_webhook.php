@@ -45,17 +45,27 @@ try {
     $cfPaymentId = (string)($paymentData['cf_payment_id'] ?? '');
     $bankRef = (string)($paymentData['bank_reference'] ?? '');
 
+    $targetStatus = null;
     if ($eventType === 'PAYMENT_SUCCESS_WEBHOOK' || $paymentStatus === 'SUCCESS') {
-        if (!empty($orderId) && isset($connection1) && $connection1) {
-            // Update transaction table
-            $upd = @mysqli_prepare($connection1, "UPDATE `payu_transactions` 
-                SET `payment_status` = 'Success', `mihpayid` = ?, `bank_ref_num` = ?, `payment_method` = 'Cashfree', `updated_at` = NOW() 
-                WHERE `txnid` = ?");
-            if ($upd) {
-                @mysqli_stmt_bind_param($upd, "sss", $cfPaymentId, $bankRef, $orderId);
-                @mysqli_stmt_execute($upd);
-                @mysqli_stmt_close($upd);
-            }
+        $targetStatus = 'Success';
+    } elseif (
+        $eventType === 'PAYMENT_USER_DROPPED_WEBHOOK' ||
+        in_array($paymentStatus, ['USER_DROPPED', 'CANCELLED', 'VOID', 'ABORTED'], true)
+    ) {
+        $targetStatus = 'Cancelled';
+    } elseif ($eventType === 'PAYMENT_FAILED_WEBHOOK' || $paymentStatus === 'FAILED') {
+        $targetStatus = 'Failed';
+    }
+
+    if ($targetStatus !== null && !empty($orderId) && isset($connection1) && $connection1) {
+        // Update transaction table
+        $upd = @mysqli_prepare($connection1, "UPDATE `payu_transactions` 
+            SET `payment_status` = ?, `mihpayid` = ?, `bank_ref_num` = ?, `payment_method` = 'Cashfree', `updated_at` = NOW() 
+            WHERE `txnid` = ?");
+        if ($upd) {
+            @mysqli_stmt_bind_param($upd, "ssss", $targetStatus, $cfPaymentId, $bankRef, $orderId);
+            @mysqli_stmt_execute($upd);
+            @mysqli_stmt_close($upd);
         }
     }
 
