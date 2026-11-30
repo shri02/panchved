@@ -94,6 +94,34 @@ document.addEventListener('DOMContentLoaded', () => {
   function syncDoctorUI(doctor) {
     if (!doctor) return;
 
+    const isWorkshopOnly = doctor.allow_consultations !== undefined && doctor.allow_consultations !== null && Number(doctor.allow_consultations) === 0;
+    if (isWorkshopOnly) {
+      document.querySelectorAll('.sidebar-nav .nav-item').forEach(item => {
+        const link = item.querySelector('a.nav-link');
+        const href = link ? (link.getAttribute('href') || '') : '';
+        if (!href.includes('courses.html')) {
+          item.style.display = 'none';
+        } else {
+          item.style.display = '';
+        }
+      });
+
+      const workshopsUrl = isInSubfolder ? '../courses/courses.html' : 'courses/courses.html';
+      document.querySelectorAll('.sidebar-brand-link').forEach(el => {
+        el.setAttribute('href', workshopsUrl);
+      });
+      document.querySelectorAll('.mobile-user-avatar, .user-profile-link').forEach(el => {
+        el.style.display = 'none';
+      });
+
+      const currentPath = window.location.pathname.toLowerCase();
+      const isAllowedWorkshopPage = currentPath.includes('/courses/courses.html') || currentPath.includes('/courses/course-details.html');
+      if (!isAllowedWorkshopPage) {
+        window.location.replace(workshopsUrl);
+        return;
+      }
+    }
+
     const docName = doctor.full_name || doctor.name || doctor.username || 'Doctor';
     const docRole = doctor.expertise || doctor.area || doctor.role || 'Doctor';
     const docEmail = doctor.email || doctor.doctor_email || doctor.user_email || '';

@@ -34,7 +34,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const isDoctorLogoutAction = window.location.hash === '#logout' || window.location.search.includes('logout=true');
 
   if (!isDoctorLogoutAction && isDoctorRemembered && localDoctor) {
-    window.location.replace('dashboard/dashboard.html');
+    let targetUrl = 'dashboard/dashboard.html';
+    try {
+      const parsedDoc = JSON.parse(localDoctor);
+      if (parsedDoc && parsedDoc.allow_consultations !== undefined && parsedDoc.allow_consultations !== null && Number(parsedDoc.allow_consultations) === 0) {
+        targetUrl = 'courses/courses.html';
+      }
+    } catch (_) {}
+    window.location.replace(targetUrl);
     return;
   }
 
@@ -52,7 +59,8 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('ocayur_doctor', JSON.stringify(data.doctor));
         localStorage.setItem('panchved_doctor', JSON.stringify(data.doctor));
         localStorage.setItem('panchved_doctor_logged_in', 'true');
-        window.location.replace('dashboard/dashboard.html');
+        const isWorkshopOnly = data.doctor.allow_consultations !== undefined && data.doctor.allow_consultations !== null && Number(data.doctor.allow_consultations) === 0;
+        window.location.replace(isWorkshopOnly ? 'courses/courses.html' : 'dashboard/dashboard.html');
       }
     })
     .catch(() => {});
@@ -595,10 +603,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const doctorName = data.doctor?.full_name || data.user?.full_name || 'Doctor';
-        showToast(`Welcome back, ${doctorName}! Redirecting to Dashboard...`, 'success');
+        const isWorkshopOnly = data.doctor && data.doctor.allow_consultations !== undefined && data.doctor.allow_consultations !== null && Number(data.doctor.allow_consultations) === 0;
+        showToast(`Welcome back, ${doctorName}! Redirecting to ${isWorkshopOnly ? 'Workshops' : 'Dashboard'}...`, 'success');
         
         setTimeout(() => {
-          window.location.href = 'dashboard/dashboard.html';
+          window.location.href = isWorkshopOnly ? 'courses/courses.html' : 'dashboard/dashboard.html';
         }, 800);
       } else {
         const errorMsg = data?.message || 'Invalid credentials. Please try again.';

@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS `doctors` (
   `area` VARCHAR(150) NOT NULL,
   `registration_number` VARCHAR(100) NOT NULL,
   `hpr_registration_number` VARCHAR(100) DEFAULT NULL,
+  `allow_consultations` TINYINT(1) NOT NULL DEFAULT 1,
   `status` ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

@@ -20,6 +20,16 @@ if ($requestMethod === 'OPTIONS') {
     exit();
 }
 
+set_error_handler(function($errno, $errstr, $errfile, $errline) {
+    if (!(error_reporting() & $errno)) {
+        return false;
+    }
+    throw new \ErrorException($errstr, 0, $errno, $errfile, $errline);
+});
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+try {
 require_once __DIR__ . '/database.php';
 
 date_default_timezone_set('Asia/Kolkata');
@@ -93,7 +103,12 @@ if ($doctorId <= 0 && !empty($docNameParam)) {
 
 // Fallback to primary active doctor in DB if not found
 if ($doctorId <= 0) {
-    $qDoc = mysqli_query($connection1, "SELECT id, full_name, expertise FROM doctors WHERE status = 'Active' ORDER BY id ASC LIMIT 1");
+    $allowWhere = '';
+    $allowChk = @mysqli_query($connection1, "SHOW COLUMNS FROM doctors LIKE 'allow_consultations'");
+    if ($allowChk && mysqli_num_rows($allowChk) > 0) {
+        $allowWhere = " AND allow_consultations = 1";
+    }
+    $qDoc = mysqli_query($connection1, "SELECT id, full_name, expertise FROM doctors WHERE status = 'Active'" . $allowWhere . " ORDER BY id ASC LIMIT 1");
     if ($qDoc && $docRow = mysqli_fetch_assoc($qDoc)) {
         $doctorId = (int)$docRow['id'];
         $doctorProfile = $docRow;
@@ -363,3 +378,30 @@ sendJson(true, 'Patients conversations list loaded', [
     'doctor' => $docInfo,
     'patients' => $patientsList
 ]);
+} catch (mysqli_sql_exception $e) {
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(500);
+    }
+    echo json_encode([
+        'success' => false,
+        'message' => 'Database error: ' . $e->getMessage(),
+        'error_type' => 'mysqli_sql_exception',
+        'error_code' => $e->getCode(),
+        'sqlstate' => method_exists($e, 'getSqlState') ? $e->getSqlState() : null,
+        'error_details' => $e->getMessage()
+    ], JSON_UNESCAPED_UNICODE);
+} catch (Throwable $e) {
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(500);
+    }
+    echo json_encode([
+        'success' => false,
+        'message' => 'Server error: ' . $e->getMessage(),
+        'error_type' => get_class($e),
+        'error_code' => $e->getCode(),
+        'sqlstate' => null,
+        'error_details' => $e->getMessage()
+    ], JSON_UNESCAPED_UNICODE);
+}

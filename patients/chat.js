@@ -4,6 +4,17 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Redirect workshop-only doctors to workshops
+  try {
+    const cachedDocStr = localStorage.getItem('ocayur_doctor') || localStorage.getItem('panchved_doctor');
+    if (cachedDocStr) {
+      const cachedDoc = JSON.parse(cachedDocStr);
+      if (cachedDoc && cachedDoc.allow_consultations !== undefined && cachedDoc.allow_consultations !== null && Number(cachedDoc.allow_consultations) === 0) {
+        window.location.replace('../courses/courses.html');
+        return;
+      }
+    }
+  } catch (_) {}
   // Page Loader Overlay Logic
   const pageLoader = document.getElementById('pageLoader');
   const hidePageLoader = () => {
