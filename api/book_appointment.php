@@ -145,15 +145,17 @@ if ($stmt) {
         }
 
         // Audit log
-        recordActivity(
-            $connection1,
-            'Consultation',
-            'consultation.booked',
-            "Dr. {$doctorName} scheduled consultation {$appointmentCode} with {$patientName} on {$appointmentDate} at {$combinedTime}",
-            'Consultation',
-            $insertedId,
-            $appointmentCode,
-            [
+        recordActivity($connection1, [
+            'actor_type' => 'Doctor',
+            'actor_id' => $doctorId,
+            'actor_name' => $doctorName,
+            'module' => 'Consultation',
+            'action' => 'consultation.booked',
+            'entity_type' => 'Consultation',
+            'entity_id' => (string)$insertedId,
+            'entity_name' => $appointmentCode,
+            'description' => "Dr. {$doctorName} scheduled consultation {$appointmentCode} with {$patientName} on {$appointmentDate} at {$combinedTime}",
+            'metadata' => [
                 'appointment_id' => $appointmentCode,
                 'patient_id' => $patientId,
                 'patient_name' => $patientName,
@@ -164,11 +166,8 @@ if ($stmt) {
                 'duration' => $duration,
                 'package_name' => $packageName,
                 'consultation_type' => $consultationType
-            ],
-            'Doctor',
-            $doctorId,
-            $doctorName
-        );
+            ]
+        ]);
 
         // Format date e.g. "23 Sep 2026"
         $dateFormatted = date('j M Y', strtotime($appointmentDate));

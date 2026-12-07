@@ -40,19 +40,40 @@ try {
         return $digits;
     }
 
-    // Helper: detect client IP address
+    // Helper: detect client IP address (handles Azure App Service :port in X-Forwarded-For)
     function getClientIpAddress() {
-        $ipKeys = ['HTTP_CLIENT_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_FORWARDED', 'HTTP_FORWARDED_FOR', 'HTTP_FORWARDED', 'REMOTE_ADDR'];
+        $ipKeys = [
+            'HTTP_CF_CONNECTING_IP',
+            'HTTP_X_AZURE_CLIENTIP',
+            'HTTP_X_ORIGINAL_FOR',
+            'HTTP_X_FORWARDED_FOR',
+            'HTTP_CLIENT_IP',
+            'HTTP_X_FORWARDED',
+            'HTTP_FORWARDED_FOR',
+            'HTTP_FORWARDED',
+            'REMOTE_ADDR'
+        ];
+        $fallbackIp = '';
         foreach ($ipKeys as $key) {
             if (!empty($_SERVER[$key])) {
                 $ipList = explode(',', $_SERVER[$key]);
-                $ip = trim($ipList[0]);
-                if (filter_var($ip, FILTER_VALIDATE_IP)) {
-                    return $ip;
+                foreach ($ipList as $rawIp) {
+                    $ip = trim($rawIp);
+                    if (preg_match('/^\[([^\]]+)\]:\d+$/', $ip, $m)) {
+                        $ip = $m[1];
+                    } elseif (preg_match('/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/', $ip, $m)) {
+                        $ip = $m[1];
+                    }
+                    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                        return $ip;
+                    }
+                    if ($fallbackIp === '' && filter_var($ip, FILTER_VALIDATE_IP)) {
+                        $fallbackIp = $ip;
+                    }
                 }
             }
         }
-        return $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        return $fallbackIp !== '' ? $fallbackIp : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
     }
 
     // Helper: record login timing into login_logs
