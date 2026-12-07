@@ -101,11 +101,17 @@ document.addEventListener('DOMContentLoaded', () => {
   // Load Doctor Profile into Header if available
   let currentDoctorId = 0;
   let currentDoctorName = '';
+  let currentDoctorCode = '';
+  let currentDoctorPhone = '';
+  let currentDoctorEmail = '';
   try {
-    const docData = JSON.parse((localStorage.getItem('ocayur_doctor') || localStorage.getItem('panchved_doctor')) || '{}');
+    const docData = JSON.parse((localStorage.getItem('ocayur_doctor') || localStorage.getItem('panchved_doctor') || localStorage.getItem('ocayur_user') || localStorage.getItem('panchved_user')) || '{}');
     if (docData.id || docData.doctor_id) {
       currentDoctorId = parseInt(docData.id || docData.doctor_id, 10) || 0;
     }
+    if (docData.doctorid) currentDoctorCode = String(docData.doctorid);
+    if (docData.phone_number) currentDoctorPhone = String(docData.phone_number);
+    if (docData.email) currentDoctorEmail = String(docData.email);
     if (docData.full_name || docData.name) {
       currentDoctorName = docData.full_name || docData.name || '';
       const dName = document.getElementById('doctorNameHeader');
@@ -117,6 +123,32 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   } catch (_) {}
 
+  // Logout Handler
+  const logoutButtons = document.querySelectorAll('.logout-btn, #logoutBtn');
+  logoutButtons.forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const auth = window.OcayurAuth || window.PanchvedAuth;
+      if (auth && typeof auth.showLogoutModal === 'function') {
+        auth.showLogoutModal();
+        return;
+      }
+      try {
+        await fetch('../api/logout.php', { method: 'POST' });
+      } catch (_) {}
+      try {
+        localStorage.removeItem('panchved_doctor_logged_in');
+        localStorage.removeItem('panchved_doctor_remember_me');
+        localStorage.removeItem('ocayur_doctor');
+        localStorage.removeItem('panchved_doctor');
+        localStorage.removeItem('ocayur_user');
+        localStorage.removeItem('panchved_user');
+        sessionStorage.clear();
+      } catch (_) {}
+      window.location.href = '../index.html#logout';
+    });
+  });
+
   // =========================================================================
   // 1. Fetch Conversations / Patients Directory
   // =========================================================================
@@ -126,6 +158,9 @@ document.addEventListener('DOMContentLoaded', () => {
       qParams.append('action', 'patients_list');
       if (currentDoctorId > 0) qParams.append('doctor_id', currentDoctorId);
       if (currentDoctorName) qParams.append('doctor_name', currentDoctorName);
+      if (currentDoctorCode) qParams.append('doctor_code', currentDoctorCode);
+      if (currentDoctorPhone) qParams.append('phone', currentDoctorPhone);
+      if (currentDoctorEmail) qParams.append('email', currentDoctorEmail);
 
       const res = await fetch(`../api/chat.php?${qParams.toString()}`);
       const data = await res.json();

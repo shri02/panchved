@@ -92,12 +92,66 @@ if (!empty($_GET['doctor_id'])) {
     $doctorId = (int)$_SESSION['doctor_profile']['id'];
 }
 
-// Fallback: check by doctor_name if sent
-$docNameParam = trim($_GET['doctor_name'] ?? ($postData['doctor_name'] ?? ''));
+// Fallback: check by doctor_code, doctor_name, phone, or email if sent
+$docCodeParam = trim($_GET['doctor_code'] ?? ($postData['doctor_code'] ?? ($_SESSION['doctor_code'] ?? ($_SESSION['doctor_profile']['doctorid'] ?? ''))));
+$docNameParam = trim($_GET['doctor_name'] ?? ($postData['doctor_name'] ?? ($_SESSION['doctor_name'] ?? ($_SESSION['doctor_profile']['full_name'] ?? ''))));
+$docPhoneParam = trim($_GET['phone'] ?? ($postData['phone'] ?? ($_SESSION['phone_number'] ?? ($_SESSION['doctor_profile']['phone_number'] ?? ''))));
+$docEmailParam = trim($_GET['email'] ?? ($postData['email'] ?? ($_SESSION['email'] ?? ($_SESSION['doctor_profile']['email'] ?? ''))));
+
+if ($doctorId <= 0 && !empty($docCodeParam)) {
+    $dStmt = mysqli_prepare($connection1, "SELECT id FROM doctors WHERE doctorid = ? LIMIT 1");
+    if ($dStmt) {
+        mysqli_stmt_bind_param($dStmt, "s", $docCodeParam);
+        mysqli_stmt_execute($dStmt);
+        $dRes = mysqli_stmt_get_result($dStmt);
+        if ($dNR = mysqli_fetch_assoc($dRes)) {
+            $doctorId = (int)$dNR['id'];
+        }
+        mysqli_stmt_close($dStmt);
+    }
+}
+
 if ($doctorId <= 0 && !empty($docNameParam)) {
-    $qDocN = mysqli_query($connection1, "SELECT id FROM doctors WHERE full_name = '" . mysqli_real_escape_string($connection1, $docNameParam) . "' OR full_name LIKE '%" . mysqli_real_escape_string($connection1, $docNameParam) . "%' LIMIT 1");
-    if ($qDocN && $dNR = mysqli_fetch_assoc($qDocN)) {
-        $doctorId = (int)$dNR['id'];
+    $dStmt = mysqli_prepare($connection1, "SELECT id FROM doctors WHERE full_name = ? OR full_name LIKE ? LIMIT 1");
+    if ($dStmt) {
+        $docNameLike = '%' . $docNameParam . '%';
+        mysqli_stmt_bind_param($dStmt, "ss", $docNameParam, $docNameLike);
+        mysqli_stmt_execute($dStmt);
+        $dRes = mysqli_stmt_get_result($dStmt);
+        if ($dNR = mysqli_fetch_assoc($dRes)) {
+            $doctorId = (int)$dNR['id'];
+        }
+        mysqli_stmt_close($dStmt);
+    }
+}
+
+if ($doctorId <= 0 && !empty($docPhoneParam)) {
+    $cleanP = preg_replace('/\D+/', '', $docPhoneParam);
+    if (strlen($cleanP) === 12 && substr($cleanP, 0, 2) === '91') {
+        $cleanP = substr($cleanP, 2);
+    }
+    $dStmt = mysqli_prepare($connection1, "SELECT id FROM doctors WHERE phone_number = ? OR phone_number = ? LIMIT 1");
+    if ($dStmt) {
+        mysqli_stmt_bind_param($dStmt, "ss", $docPhoneParam, $cleanP);
+        mysqli_stmt_execute($dStmt);
+        $dRes = mysqli_stmt_get_result($dStmt);
+        if ($dNR = mysqli_fetch_assoc($dRes)) {
+            $doctorId = (int)$dNR['id'];
+        }
+        mysqli_stmt_close($dStmt);
+    }
+}
+
+if ($doctorId <= 0 && !empty($docEmailParam)) {
+    $dStmt = mysqli_prepare($connection1, "SELECT id FROM doctors WHERE email = ? LIMIT 1");
+    if ($dStmt) {
+        mysqli_stmt_bind_param($dStmt, "s", $docEmailParam);
+        mysqli_stmt_execute($dStmt);
+        $dRes = mysqli_stmt_get_result($dStmt);
+        if ($dNR = mysqli_fetch_assoc($dRes)) {
+            $doctorId = (int)$dNR['id'];
+        }
+        mysqli_stmt_close($dStmt);
     }
 }
 
@@ -312,21 +366,51 @@ if ($action !== 'patients_list' && $patientIdParam > 0) {
 $patientsList = [];
 $rawDocName = trim($docInfo['full_name'] ?? '');
 $cleanDocName = trim(preg_replace('/^Dr\.?\s*/i', '', $rawDocName));
+$rawDocCode = trim($docInfo['doctorid'] ?? '');
 $escapedDocName = mysqli_real_escape_string($connection1, $rawDocName);
 $escapedCleanName = mysqli_real_escape_string($connection1, $cleanDocName);
 $escapedWithDr = mysqli_real_escape_string($connection1, 'Dr. ' . $cleanDocName);
+$escapedDocCode = mysqli_real_escape_string($connection1, $rawDocCode ?: '__NO_CODE__');
+
+$ppPhoneMatch = "(pp.patient_id = p.id OR (pp.patient_phone != '' AND p.phone_number != '' AND (pp.patient_phone = p.phone_number OR (CHAR_LENGTH(pp.patient_phone) >= 10 AND CHAR_LENGTH(p.phone_number) >= 10 AND RIGHT(pp.patient_phone, 10) = RIGHT(p.phone_number, 10)))))";
+$rpPhoneMatch = "(rp.patient_id = p.id OR (rp.patient_phone != '' AND p.phone_number != '' AND (rp.patient_phone = p.phone_number OR (CHAR_LENGTH(rp.patient_phone) >= 10 AND CHAR_LENGTH(p.phone_number) >= 10 AND RIGHT(rp.patient_phone, 10) = RIGHT(p.phone_number, 10)))))";
+$pp2PhoneMatch = "(pp2.patient_id = p.id OR (pp2.patient_phone != '' AND p.phone_number != '' AND (pp2.patient_phone = p.phone_number OR (CHAR_LENGTH(pp2.patient_phone) >= 10 AND CHAR_LENGTH(p.phone_number) >= 10 AND RIGHT(pp2.patient_phone, 10) = RIGHT(p.phone_number, 10)))))";
+
+$buildPkgDoctorMatch = function($alias) use ($doctorId, $escapedDocName, $escapedCleanName, $escapedWithDr, $escapedDocCode, $cleanDocName) {
+    $inVals = "'{$escapedDocName}', '{$escapedCleanName}', '{$escapedWithDr}', '{$doctorId}', '{$escapedDocCode}'";
+    $cols = ['assigned_doctor', 'assigned_doctor_one', 'assigned_doctor_2', 'assign_doctor_two'];
+    $parts = [];
+    foreach ($cols as $col) {
+        $cond = "{$alias}.{$col} IN ({$inVals})";
+        if ($cleanDocName !== '') {
+            $cond .= " OR {$alias}.{$col} LIKE '%{$escapedCleanName}%'";
+        }
+        $parts[] = "({$cond})";
+    }
+    return '(' . implode(' OR ', $parts) . ')';
+};
+
+$pkgMatch1 = $buildPkgDoctorMatch('pkg');
+$pkgMatch2 = $buildPkgDoctorMatch('pkg2');
 
 $whereClauses = [];
 $whereClauses[] = "EXISTS (SELECT 1 FROM chat_messages cm WHERE cm.doctor_id = {$doctorId} AND cm.patient_id = p.id)";
 if (!empty($rawDocName)) {
-    $whereClauses[] = "EXISTS (SELECT 1 FROM appointments a WHERE (a.doctor_id = {$doctorId} OR a.doctor_name = '{$escapedDocName}' OR a.doctor_name = '{$escapedCleanName}' OR a.doctor_name = '{$escapedWithDr}') AND (a.patient_id = p.id OR (a.patient_name != '' AND a.patient_name = p.full_name)))";
-    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp WHERE (pp.doctor_id = {$doctorId} OR pp.doctor_name = '{$escapedDocName}' OR pp.doctor_name = '{$escapedCleanName}' OR pp.doctor_name = '{$escapedWithDr}') AND (pp.patient_id = p.id OR (pp.patient_phone != '' AND pp.patient_phone = p.phone_number)))";
-    $whereClauses[] = "EXISTS (SELECT 1 FROM recommended_packages rp WHERE (rp.doctor_id = {$doctorId} OR rp.doctor_name = '{$escapedDocName}' OR rp.doctor_name = '{$escapedCleanName}' OR rp.doctor_name = '{$escapedWithDr}') AND (rp.patient_id = p.id OR (rp.patient_phone != '' AND rp.patient_phone = p.phone_number)))";
-    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp2 JOIN packages pkg ON (pkg.id = pp2.package_id OR pkg.package_name = pp2.package_name COLLATE utf8mb4_unicode_ci) WHERE (pp2.patient_id = p.id OR (pp2.patient_phone != '' AND pp2.patient_phone = p.phone_number)) AND (pkg.assigned_doctor IN ('{$escapedDocName}', '{$escapedCleanName}', '{$escapedWithDr}', '{$doctorId}') OR pkg.assigned_doctor_one IN ('{$escapedDocName}', '{$escapedCleanName}', '{$escapedWithDr}', '{$doctorId}') OR pkg.assigned_doctor_2 IN ('{$escapedDocName}', '{$escapedCleanName}', '{$escapedWithDr}', '{$doctorId}')))";
+    $nameLike = $cleanDocName !== '' ? " OR a.doctor_name LIKE '%{$escapedCleanName}%'" : '';
+    $ppNameLike = $cleanDocName !== '' ? " OR pp.doctor_name LIKE '%{$escapedCleanName}%'" : '';
+    $rpNameLike = $cleanDocName !== '' ? " OR rp.doctor_name LIKE '%{$escapedCleanName}%'" : '';
+
+    $whereClauses[] = "EXISTS (SELECT 1 FROM appointments a WHERE (a.doctor_id = {$doctorId} OR a.doctor_name = '{$escapedDocName}' OR a.doctor_name = '{$escapedCleanName}' OR a.doctor_name = '{$escapedWithDr}'{$nameLike}) AND (a.patient_id = p.id OR (a.patient_name != '' AND a.patient_name = p.full_name)))";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp WHERE (pp.doctor_id = {$doctorId} OR pp.doctor_name = '{$escapedDocName}' OR pp.doctor_name = '{$escapedCleanName}' OR pp.doctor_name = '{$escapedWithDr}'{$ppNameLike}) AND {$ppPhoneMatch})";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM recommended_packages rp WHERE (rp.doctor_id = {$doctorId} OR rp.doctor_name = '{$escapedDocName}' OR rp.doctor_name = '{$escapedCleanName}' OR rp.doctor_name = '{$escapedWithDr}'{$rpNameLike}) AND {$rpPhoneMatch})";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp2 JOIN packages pkg ON (pkg.id = pp2.package_id OR pkg.package_name = pp2.package_name COLLATE utf8mb4_unicode_ci) WHERE {$pp2PhoneMatch} AND {$pkgMatch1})";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM packages pkg2 WHERE pkg2.package_name = p.package_name COLLATE utf8mb4_unicode_ci AND p.package_name IS NOT NULL AND p.package_name != '' AND {$pkgMatch2})";
 } else {
     $whereClauses[] = "EXISTS (SELECT 1 FROM appointments a WHERE a.doctor_id = {$doctorId} AND (a.patient_id = p.id OR (a.patient_name != '' AND a.patient_name = p.full_name)))";
-    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp WHERE pp.doctor_id = {$doctorId} AND (pp.patient_id = p.id OR (pp.patient_phone != '' AND pp.patient_phone = p.phone_number)))";
-    $whereClauses[] = "EXISTS (SELECT 1 FROM recommended_packages rp WHERE rp.doctor_id = {$doctorId} AND (rp.patient_id = p.id OR (rp.patient_phone != '' AND rp.patient_phone = p.phone_number)))";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp WHERE pp.doctor_id = {$doctorId} AND {$ppPhoneMatch})";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM recommended_packages rp WHERE rp.doctor_id = {$doctorId} AND {$rpPhoneMatch})";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp2 JOIN packages pkg ON (pkg.id = pp2.package_id OR pkg.package_name = pp2.package_name COLLATE utf8mb4_unicode_ci) WHERE {$pp2PhoneMatch} AND {$pkgMatch1})";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM packages pkg2 WHERE pkg2.package_name = p.package_name COLLATE utf8mb4_unicode_ci AND p.package_name IS NOT NULL AND p.package_name != '' AND {$pkgMatch2})";
 }
 
 $pQuery = "SELECT id, patient_id, full_name, phone_number, package_name, status 

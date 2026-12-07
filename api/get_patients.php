@@ -123,16 +123,38 @@ if ($doctorId <= 0 && empty($doctorName)) {
 }
 
 // Doctor variations for matching
-$cleanDocName = preg_replace('/^Dr\.?\s*/i', '', $doctorName);
+$cleanDocName = trim(preg_replace('/^Dr\.?\s*/i', '', $doctorName));
 $withDr = 'Dr. ' . $cleanDocName;
 $withoutDr = $cleanDocName;
-$likeDoc = '%' . $cleanDocName . '%';
+$likeDoc = !empty($cleanDocName) ? ('%' . $cleanDocName . '%') : '__NO_MATCH__';
 $docIdStr = strval($doctorId);
+$docCodeMatch = !empty($doctorCode) ? $doctorCode : '__NO_CODE__';
+
+$pkgColCond = function($alias, $col) {
+    return "({$alias}.{$col} IN (?, ?, ?, ?, ?) OR {$alias}.{$col} LIKE ?)";
+};
+$pkg1ColsSql = implode("\n                        OR ", [
+    $pkgColCond('pkg', 'assigned_doctor'),
+    $pkgColCond('pkg', 'assigned_doctor_one'),
+    $pkgColCond('pkg', 'assigned_doctor_2'),
+    $pkgColCond('pkg', 'assign_doctor_two')
+]);
+$pkg2ColsSql = implode("\n              OR ", [
+    $pkgColCond('pkg2', 'assigned_doctor'),
+    $pkgColCond('pkg2', 'assigned_doctor_one'),
+    $pkgColCond('pkg2', 'assigned_doctor_2'),
+    $pkgColCond('pkg2', 'assign_doctor_two')
+]);
+
+$ppPhoneSql = "(pp.patient_id = p.id OR (pp.patient_phone != '' AND p.phone_number != '' AND (pp.patient_phone = p.phone_number OR (CHAR_LENGTH(pp.patient_phone) >= 10 AND CHAR_LENGTH(p.phone_number) >= 10 AND RIGHT(pp.patient_phone, 10) = RIGHT(p.phone_number, 10)))))";
+$rpPhoneSql = "(rp.patient_id = p.id OR (rp.patient_phone != '' AND p.phone_number != '' AND (rp.patient_phone = p.phone_number OR (CHAR_LENGTH(rp.patient_phone) >= 10 AND CHAR_LENGTH(p.phone_number) >= 10 AND RIGHT(rp.patient_phone, 10) = RIGHT(p.phone_number, 10)))))";
 
 // Doctor Association Clause:
-// Patient should only show up if:
-// 1. Patient package has the doctor of login (in patient_packages or assigned in packages table), OR
-// 2. Patient made consultation directly with the doctor of login (in appointments table)
+// Patient should show up if:
+// 1. Patient made consultation directly with the doctor of login (in appointments table), OR
+// 2. Patient package has the doctor of login (in patient_packages or assigned in packages table), OR
+// 3. Patient assigned package in patients table has doctor of login as assigned doctor in packages table, OR
+// 4. Doctor recommended a package to the patient (in recommended_packages table)
 $doctorWhereClause = "(
     -- 1. Direct consultation or appointment with doctor of login
     EXISTS (
@@ -147,7 +169,7 @@ $doctorWhereClause = "(
     -- 2. Patient package booked with doctor of login (in patient_packages table)
     EXISTS (
         SELECT 1 FROM patient_packages pp
-        WHERE (pp.patient_id = p.id OR (pp.patient_phone != '' AND pp.patient_phone = p.phone_number))
+        WHERE {$ppPhoneSql}
           AND (
               (pp.doctor_id > 0 AND pp.doctor_id = ?)
               OR (pp.doctor_name != '' AND (pp.doctor_name = ? OR pp.doctor_name = ? OR pp.doctor_name LIKE ?))
@@ -155,12 +177,7 @@ $doctorWhereClause = "(
                   SELECT 1 FROM packages pkg 
                   WHERE (pkg.id = pp.package_id OR pkg.package_name = pp.package_name COLLATE utf8mb4_unicode_ci)
                     AND (
-                        pkg.assigned_doctor IN (?, ?, ?, ?)
-                        OR pkg.assigned_doctor_one IN (?, ?, ?, ?)
-                        OR pkg.assigned_doctor_2 IN (?, ?, ?, ?)
-                        OR pkg.assign_doctor_two IN (?, ?, ?, ?)
-                        OR pkg.assigned_doctor LIKE ?
-                        OR pkg.assigned_doctor_one LIKE ?
+                        {$pkg1ColsSql}
                     )
               )
           )
@@ -172,35 +189,36 @@ $doctorWhereClause = "(
         WHERE pkg2.package_name = p.package_name COLLATE utf8mb4_unicode_ci
           AND p.package_name IS NOT NULL AND p.package_name != ''
           AND (
-              pkg2.assigned_doctor IN (?, ?, ?, ?)
-              OR pkg2.assigned_doctor_one IN (?, ?, ?, ?)
-              OR pkg2.assigned_doctor_2 IN (?, ?, ?, ?)
-              OR pkg2.assign_doctor_two IN (?, ?, ?, ?)
-              OR pkg2.assigned_doctor LIKE ?
-              OR pkg2.assigned_doctor_one LIKE ?
+              {$pkg2ColsSql}
+          )
+    )
+    OR
+    -- 4. Recommended packages by this doctor
+    EXISTS (
+        SELECT 1 FROM recommended_packages rp
+        WHERE {$rpPhoneSql}
+          AND (
+              (rp.doctor_id > 0 AND rp.doctor_id = ?)
+              OR (rp.doctor_name != '' AND (rp.doctor_name = ? OR rp.doctor_name = ? OR rp.doctor_name LIKE ?))
           )
     )
 )";
 
-$doctorParams = [
+$pkgSingleColParams = [$withDr, $withoutDr, $doctorName, $docIdStr, $docCodeMatch, $likeDoc];
+$pkgFourColsParams = array_merge($pkgSingleColParams, $pkgSingleColParams, $pkgSingleColParams, $pkgSingleColParams);
+
+$doctorParams = array_merge(
     // 1. appointments
-    $doctorId, $withDr, $withoutDr, $likeDoc,
+    [$doctorId, $withDr, $withoutDr, $likeDoc],
     // 2. patient_packages
-    $doctorId, $withDr, $withoutDr, $likeDoc,
-    // packages in patient_packages
-    $withDr, $withoutDr, $doctorName, $docIdStr,
-    $withDr, $withoutDr, $doctorName, $docIdStr,
-    $withDr, $withoutDr, $doctorName, $docIdStr,
-    $withDr, $withoutDr, $doctorName, $docIdStr,
-    $likeDoc, $likeDoc,
+    [$doctorId, $withDr, $withoutDr, $likeDoc],
+    $pkgFourColsParams,
     // 3. packages in patients.package_name
-    $withDr, $withoutDr, $doctorName, $docIdStr,
-    $withDr, $withoutDr, $doctorName, $docIdStr,
-    $withDr, $withoutDr, $doctorName, $docIdStr,
-    $withDr, $withoutDr, $doctorName, $docIdStr,
-    $likeDoc, $likeDoc
-];
-$doctorTypes = "isss" . "isss" . "ssssssssssssssssss" . "ssssssssssssssssss";
+    $pkgFourColsParams,
+    // 4. recommended_packages
+    [$doctorId, $withDr, $withoutDr, $likeDoc]
+);
+$doctorTypes = "isss" . "isss" . str_repeat("s", 24) . str_repeat("s", 24) . "isss";
 
 // Build Dynamic SQL Query & Parameter Bindings
 $whereClauses = [$doctorWhereClause];
