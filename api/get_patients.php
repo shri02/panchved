@@ -149,6 +149,9 @@ $pkg2ColsSql = implode("\n              OR ", [
 $ppPhoneSql = "(pp.patient_id = p.id OR (pp.patient_phone != '' AND p.phone_number != '' AND (pp.patient_phone = p.phone_number OR (CHAR_LENGTH(pp.patient_phone) >= 10 AND CHAR_LENGTH(p.phone_number) >= 10 AND RIGHT(pp.patient_phone, 10) = RIGHT(p.phone_number, 10)))))";
 $rpPhoneSql = "(rp.patient_id = p.id OR (rp.patient_phone != '' AND p.phone_number != '' AND (rp.patient_phone = p.phone_number OR (CHAR_LENGTH(rp.patient_phone) >= 10 AND CHAR_LENGTH(p.phone_number) >= 10 AND RIGHT(rp.patient_phone, 10) = RIGHT(p.phone_number, 10)))))";
 
+$ppPkgMatchSql = "(pkg.id = pp.package_id OR pkg.package_name = pp.package_name COLLATE utf8mb4_unicode_ci OR (pp.package_name LIKE 'Package %' AND pkg.package_name = SUBSTRING(pp.package_name, 9) COLLATE utf8mb4_unicode_ci))";
+$pPkgMatchSql = "(pkg2.package_name = p.package_name COLLATE utf8mb4_unicode_ci OR (p.package_name LIKE 'Package %' AND pkg2.package_name = SUBSTRING(p.package_name, 9) COLLATE utf8mb4_unicode_ci))";
+
 // Doctor Association Clause:
 // Patient should show up if:
 // 1. Patient made consultation directly with the doctor of login (in appointments table), OR
@@ -175,7 +178,7 @@ $doctorWhereClause = "(
               OR (pp.doctor_name != '' AND (pp.doctor_name = ? OR pp.doctor_name = ? OR pp.doctor_name LIKE ?))
               OR EXISTS (
                   SELECT 1 FROM packages pkg 
-                  WHERE (pkg.id = pp.package_id OR pkg.package_name = pp.package_name COLLATE utf8mb4_unicode_ci)
+                  WHERE {$ppPkgMatchSql}
                     AND (
                         {$pkg1ColsSql}
                     )
@@ -186,7 +189,7 @@ $doctorWhereClause = "(
     -- 3. Patient assigned package in patients table has doctor of login as assigned doctor in packages table
     EXISTS (
         SELECT 1 FROM packages pkg2
-        WHERE pkg2.package_name = p.package_name COLLATE utf8mb4_unicode_ci
+        WHERE {$pPkgMatchSql}
           AND p.package_name IS NOT NULL AND p.package_name != ''
           AND (
               {$pkg2ColsSql}
