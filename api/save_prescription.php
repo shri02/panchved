@@ -360,7 +360,14 @@ try {
         if ($insStmt) {
             mysqli_stmt_bind_param($insStmt, "sisisssss", $code, $patientId, $patientName, $doctorId, $doctorName, $today, $timeNow, $prescriptionJson, $notes);
             $saved = mysqli_stmt_execute($insStmt);
+            $newApptId = mysqli_insert_id($connection1);
             mysqli_stmt_close($insStmt);
+            if ($saved && $newApptId > 0) {
+                $chkBookedBy = @mysqli_query($connection1, "SHOW COLUMNS FROM `appointments` LIKE 'booked_by'");
+                if ($chkBookedBy && mysqli_num_rows($chkBookedBy) > 0) {
+                    @mysqli_query($connection1, "UPDATE `appointments` SET `booked_by` = 'Doctor' WHERE `id` = {$newApptId}");
+                }
+            }
         }
     }
 

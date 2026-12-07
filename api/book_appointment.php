@@ -139,6 +139,13 @@ if ($stmt) {
     mysqli_stmt_close($stmt);
 
     if ($executed) {
+        // Set booked_by if column exists
+        if ($insertedId > 0) {
+            $chkBookedBy = @mysqli_query($connection1, "SHOW COLUMNS FROM `appointments` LIKE 'booked_by'");
+            if ($chkBookedBy && mysqli_num_rows($chkBookedBy) > 0) {
+                @mysqli_query($connection1, "UPDATE `appointments` SET `booked_by` = 'Doctor' WHERE `id` = {$insertedId}");
+            }
+        }
         // Increment patient total_appointments in database
         if ($patientId > 0) {
             mysqli_query($connection1, "UPDATE `patients` SET `total_appointments` = `total_appointments` + 1 WHERE `id` = {$patientId}");
