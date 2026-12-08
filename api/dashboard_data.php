@@ -305,21 +305,20 @@ try {
         }
     }
 
-    // Metric 4: Unread / Pending Messages & Inquiries
+    // Metric 4: Unread Chat Messages from Patients
     $unreadMessagesCount = 0;
-    $qMessages = "SELECT (
-        (SELECT COUNT(*) FROM `appointments` WHERE `status` = 'Pending') + 
-        (SELECT COUNT(*) FROM `workshop_bookings` WHERE `payment_status` = 'Pending')
-    ) as cnt";
-    $resMessages = mysqli_query($connection1, $qMessages);
-    if ($resMessages && $row = mysqli_fetch_assoc($resMessages)) {
-        $unreadMessagesCount = intval($row['cnt']);
-    }
-    if ($unreadMessagesCount === 0) {
-        $qRecent = "SELECT COUNT(*) as cnt FROM `appointments` WHERE `status` = 'Scheduled' AND `created_at` >= DATE_SUB(NOW(), INTERVAL 7 DAY)";
-        $resRec = mysqli_query($connection1, $qRecent);
-        if ($resRec && $rowRec = mysqli_fetch_assoc($resRec)) {
-            $unreadMessagesCount = max(1, intval($rowRec['cnt']));
+    $resolvedDocId = $doctor ? intval($doctor['id']) : intval($doctorId ?? 0);
+    $chkChatTable = @mysqli_query($connection1, "SHOW TABLES LIKE 'chat_messages'");
+    if ($chkChatTable && mysqli_num_rows($chkChatTable) > 0 && $resolvedDocId > 0) {
+        $msgStmt = mysqli_prepare($connection1, "SELECT COUNT(*) as cnt FROM `chat_messages` WHERE `doctor_id` = ? AND `sender_type` = 'patient' AND `is_seen` = 0");
+        if ($msgStmt) {
+            mysqli_stmt_bind_param($msgStmt, "i", $resolvedDocId);
+            mysqli_stmt_execute($msgStmt);
+            $msgRes = mysqli_stmt_get_result($msgStmt);
+            if ($msgRow = mysqli_fetch_assoc($msgRes)) {
+                $unreadMessagesCount = intval($msgRow['cnt'] ?? 0);
+            }
+            mysqli_stmt_close($msgStmt);
         }
     }
 
