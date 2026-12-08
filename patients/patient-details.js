@@ -191,6 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // 4. Populate Appointments Table
         renderAppointmentsTable(data.appointments || []);
+        renderPatientDiets(data.diets || []);
         updateApptPagination(data.pagination);
       } else {
         showToast(data.message || 'Patient details could not be loaded', 'error');
@@ -262,6 +263,47 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================================
   // Render Appointments Table Rows (Image 2 & 5)
   // =========================================================================
+  function renderPatientDiets(diets) {
+    const container = document.getElementById('patientDietsContainer');
+    const countEl = document.getElementById('patientDietsCount');
+    if (!container) return;
+
+    const list = Array.isArray(diets) ? diets : [];
+    if (countEl) {
+      countEl.textContent = `${list.length} ${list.length === 1 ? 'Plan' : 'Plans'}`;
+    }
+
+    if (list.length === 0) {
+      container.innerHTML = `<p style="color: #64748b; font-size: 0.9rem; margin: 0;">No diet plans assigned to this patient yet.</p>`;
+      return;
+    }
+
+    container.innerHTML = list.map(d => {
+      const notesHtml = d.notes
+        ? `<div style="margin-top: 8px; font-size: 0.88rem; color: #334155; line-height: 1.5; white-space: pre-wrap;">${escapeHtml(d.notes)}</div>`
+        : '';
+      const pdfBtn = d.pdf_url
+        ? `<a href="${escapeHtml(d.pdf_url)}" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; background: #484831; color: #ffffff; border-radius: 8px; font-size: 0.82rem; font-weight: 600; text-decoration: none; flex-shrink: 0;">
+             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+             <span>View Diet PDF${d.file_size ? ` (${escapeHtml(d.file_size)})` : ''}</span>
+           </a>`
+        : '';
+
+      return `
+        <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; background: #fafaf8;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+            <div>
+              <div style="font-weight: 700; color: #1e293b; font-size: 0.92rem;">${escapeHtml(d.file_name || 'Diet Plan & Guidance')}</div>
+              <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">Added by ${escapeHtml(d.doctor_name || 'Doctor')}${d.created_at_formatted ? ` • ${escapeHtml(d.created_at_formatted)}` : ''}</div>
+            </div>
+            ${pdfBtn}
+          </div>
+          ${notesHtml}
+        </div>
+      `;
+    }).join('');
+  }
+
   function renderAppointmentsTable(appointments) {
     if (!patientAppointmentsTableBody) return;
 

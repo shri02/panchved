@@ -229,6 +229,64 @@ try {
         error_log("Notice: chat unread lookup: " . $chatEx->getMessage());
     }
 
+    // 6. Fetch Assigned Diet Plans (`patient_diets` table + JSON fallback)
+    $diets = [];
+    $chkDietTable = @mysqli_query($connection1, "SHOW TABLES LIKE 'patient_diets'");
+    if ($chkDietTable && mysqli_num_rows($chkDietTable) > 0) {
+        $dietStmt = mysqli_prepare($connection1, "SELECT id, doctor_id, doctor_name, notes, pdf_path, file_name, file_size, created_at FROM `patient_diets` WHERE `patient_id` = ? ORDER BY `created_at` DESC, `id` DESC");
+        if ($dietStmt) {
+            mysqli_stmt_bind_param($dietStmt, "i", $id);
+            mysqli_stmt_execute($dietStmt);
+            $dietRes = mysqli_stmt_get_result($dietStmt);
+            while ($dRow = mysqli_fetch_assoc($dietRes)) {
+                $relPath = trim((string)($dRow['pdf_path'] ?? ''));
+                $pdfUrl = '';
+                if ($relPath !== '') {
+                    $pdfUrl = preg_match('/^https?:\/\//i', $relPath) ? $relPath : ('../' . ltrim($relPath, '/'));
+                }
+                $sizeBytes = intval($dRow['file_size'] ?? 0);
+                $sizeFormatted = $sizeBytes > 0
+                    ? ($sizeBytes >= 1048576 ? round($sizeBytes / 1048576, 1) . ' MB' : round($sizeBytes / 1024, 1) . ' KB')
+                    : '';
+                $diets[] = [
+                    'id' => intval($dRow['id']),
+                    'doctor_name' => $dRow['doctor_name'] ?: 'Doctor',
+                    'notes' => $dRow['notes'] ?? '',
+                    'pdf_url' => $pdfUrl,
+                    'file_name' => $dRow['file_name'] ?? '',
+                    'file_size' => $sizeFormatted,
+                    'created_at_formatted' => !empty($dRow['created_at']) ? date('j M Y, g:i A', strtotime($dRow['created_at'])) : ''
+                ];
+            }
+            mysqli_stmt_close($dietStmt);
+        }
+    }
+
+    if (empty($diets)) {
+        $dietJsonPath = __DIR__ . '/../uploads/diets/diets_data.json';
+        if (file_exists($dietJsonPath)) {
+            $dietMap = json_decode(@file_get_contents($dietJsonPath), true);
+            if (is_array($dietMap) && isset($dietMap[(string)$id])) {
+                $jr = $dietMap[(string)$id];
+                $relPath = trim((string)($jr['pdf_url'] ?? ($jr['pdf_filename'] ? 'uploads/diets/' . $jr['pdf_filename'] : '')));
+                $pdfUrl = $relPath !== '' ? ('../' . ltrim($relPath, '/')) : '';
+                $sizeBytes = intval($jr['file_size_bytes'] ?? 0);
+                $sizeFormatted = $sizeBytes > 0
+                    ? ($sizeBytes >= 1048576 ? round($sizeBytes / 1048576, 1) . ' MB' : round($sizeBytes / 1024, 1) . ' KB')
+                    : '';
+                $diets[] = [
+                    'id' => 0,
+                    'doctor_name' => $jr['doctor_name'] ?? 'Doctor',
+                    'notes' => $jr['notes'] ?? '',
+                    'pdf_url' => $pdfUrl,
+                    'file_name' => $jr['file_name'] ?? '',
+                    'file_size' => $sizeFormatted,
+                    'created_at_formatted' => !empty($jr['updated_at']) ? date('j M Y, g:i A', strtotime($jr['updated_at'])) : ''
+                ];
+            }
+        }
+    }
+
     echo json_encode([
         'success' => true,
         'patient' => [
@@ -250,6 +308,7 @@ try {
         'health_progress' => $healthProgress,
         'appointments' => $paginatedAppts,
         'all_appointments' => $appointments,
+        'diets' => $diets,
         'pagination' => [
             'current_page' => $page,
             'total_pages' => $totalPages,
