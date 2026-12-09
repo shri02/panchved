@@ -923,7 +923,7 @@
               <button
                 type="button"
                 class="btn-back-link"
-                onclick="showCourseDetail(currentCourseId)"
+                onclick="guardBackFromCoursesCheckout()"
                 aria-label="Go back to workshop details"
               >
                 <svg
@@ -1802,7 +1802,10 @@
           "coursesUserDetailsDisplay",
         );
         const formWrap = document.getElementById("coursesDetailsForm");
-        if (formWrap) formWrap.classList.add("hidden");
+        if (formWrap) {
+          if (window.OcayurFormGuard) window.OcayurFormGuard.markClean(formWrap);
+          formWrap.classList.add("hidden");
+        }
         if (displayWrap) displayWrap.classList.remove("hidden");
 
         detailView.classList.add("hidden");
@@ -2016,12 +2019,30 @@
         if (inputPhone && displayPhone) inputPhone.value = displayPhone;
 
         if (displayWrap) displayWrap.classList.add("hidden");
-        if (formWrap) formWrap.classList.remove("hidden");
+        if (formWrap) {
+          formWrap.classList.remove("hidden");
+          if (window.OcayurFormGuard) window.OcayurFormGuard.reset(formWrap);
+        }
 
         if (inputName) {
           inputName.focus();
           inputName.select();
         }
+      }
+
+      function guardBackFromCoursesCheckout() {
+        const formWrap = document.getElementById("coursesDetailsForm");
+        const goBack = () => showCourseDetail(currentCourseId);
+        if (formWrap && !formWrap.classList.contains("hidden") && window.OcayurFormGuard) {
+          window.OcayurFormGuard.guardClose(formWrap, () => {
+            formWrap.classList.add("hidden");
+            const displayWrap = document.getElementById("coursesUserDetailsDisplay");
+            if (displayWrap) displayWrap.classList.remove("hidden");
+            goBack();
+          }, "back");
+          return;
+        }
+        goBack();
       }
 
       // Cancel Details Handler (Restores Initial Display State - First Image)
@@ -2030,11 +2051,16 @@
           "coursesUserDetailsDisplay",
         );
         const formWrap = document.getElementById("coursesDetailsForm");
-
-        populateLoggedInUserDetailsCourses();
-
-        if (formWrap) formWrap.classList.add("hidden");
-        if (displayWrap) displayWrap.classList.remove("hidden");
+        const doCancel = () => {
+          populateLoggedInUserDetailsCourses();
+          if (formWrap) formWrap.classList.add("hidden");
+          if (displayWrap) displayWrap.classList.remove("hidden");
+        };
+        if (window.OcayurFormGuard && formWrap) {
+          window.OcayurFormGuard.guardClose(formWrap, doCancel, "close");
+          return;
+        }
+        doCancel();
       }
 
       // Save Details Handler (Saves & Restores Initial Display State - First Image)
@@ -2115,7 +2141,10 @@
           "coursesUserDetailsDisplay",
         );
         const formWrap = document.getElementById("coursesDetailsForm");
-        if (formWrap) formWrap.classList.add("hidden");
+        if (formWrap) {
+          if (window.OcayurFormGuard) window.OcayurFormGuard.markClean(formWrap);
+          formWrap.classList.add("hidden");
+        }
         if (displayWrap) displayWrap.classList.remove("hidden");
 
         showToast("Details saved successfully!");

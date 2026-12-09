@@ -611,14 +611,22 @@ document.addEventListener('DOMContentLoaded', () => {
     modalOverlay.classList.add('active');
     bookAppointmentModal.classList.add('open');
     bookAppointmentModal.setAttribute('aria-hidden', 'false');
+    if (window.OcayurFormGuard && bookAppointmentForm) window.OcayurFormGuard.reset(bookAppointmentForm);
   }
 
-  function closeBookAppointment() {
-    if (bookAppointmentModal && modalOverlay) {
+  function closeBookAppointment(force) {
+    if (!bookAppointmentModal || !modalOverlay || !bookAppointmentModal.classList.contains('open')) return;
+    const doClose = () => {
       bookAppointmentModal.classList.remove('open');
       modalOverlay.classList.remove('active');
       bookAppointmentModal.setAttribute('aria-hidden', 'true');
+    };
+    if (force === true || !window.OcayurFormGuard || !bookAppointmentForm) {
+      if (window.OcayurFormGuard && bookAppointmentForm) window.OcayurFormGuard.markClean(bookAppointmentForm);
+      doClose();
+      return;
     }
+    window.OcayurFormGuard.guardClose(bookAppointmentForm, doClose, 'close');
   }
 
   if (openBookApptBtn) openBookApptBtn.addEventListener('click', openBookAppointment);
@@ -669,6 +677,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const result = await response.json();
         if (result.success && result.appointment) {
+          if (window.OcayurFormGuard && bookAppointmentForm) window.OcayurFormGuard.markClean(bookAppointmentForm);
           bookAppointmentModal.classList.remove('open');
           openSuccessModal(result.appointment);
           fetchPatientDetails();
@@ -677,6 +686,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } catch (err) {
         console.error('Booking error:', err);
+        if (window.OcayurFormGuard && bookAppointmentForm) window.OcayurFormGuard.markClean(bookAppointmentForm);
         bookAppointmentModal.classList.remove('open');
         openSuccessModal({
           patient_name: pName,
@@ -1229,6 +1239,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (modalOverlay) {
     modalOverlay.addEventListener('click', () => {
       closeBookAppointment();
+      closeRescheduleModal();
       closeSuccessModal();
       closePrescriptionModal();
       closeSelectAppointmentModal();
@@ -1239,6 +1250,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'Escape') {
       closeAllApptPopovers();
       closeBookAppointment();
+      closeRescheduleModal();
       closeSuccessModal();
       closePrescriptionModal();
       closeSelectAppointmentModal();
@@ -1334,17 +1346,33 @@ document.addEventListener('DOMContentLoaded', () => {
       rescheduleAppointmentModal.classList.add('active');
       if (modalOverlay) modalOverlay.classList.add('active');
     }
+    if (window.OcayurFormGuard && rescheduleAppointmentForm) {
+      window.OcayurFormGuard.reset(rescheduleAppointmentForm);
+    }
   };
 
-  if (closeRescheduleModalBtn) {
-    closeRescheduleModalBtn.addEventListener('click', () => {
+  function closeRescheduleModal(force) {
+    if (!rescheduleAppointmentModal) return;
+    const isOpen = rescheduleAppointmentModal.classList.contains('active') || rescheduleAppointmentModal.classList.contains('open');
+    if (!isOpen) return;
+    const doClose = () => {
       if (typeof closeAllModals === 'function') {
         closeAllModals();
       } else {
-        rescheduleAppointmentModal.classList.remove('active');
+        rescheduleAppointmentModal.classList.remove('active', 'open');
         if (modalOverlay) modalOverlay.classList.remove('active');
       }
-    });
+    };
+    if (force === true || !window.OcayurFormGuard || !rescheduleAppointmentForm) {
+      if (window.OcayurFormGuard && rescheduleAppointmentForm) window.OcayurFormGuard.markClean(rescheduleAppointmentForm);
+      doClose();
+      return;
+    }
+    window.OcayurFormGuard.guardClose(rescheduleAppointmentForm, doClose, 'close');
+  }
+
+  if (closeRescheduleModalBtn) {
+    closeRescheduleModalBtn.addEventListener('click', closeRescheduleModal);
   }
 
   if (rescheduleAppointmentForm) {
@@ -1377,12 +1405,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         const data = await res.json();
         if (data.success) {
-          if (typeof closeAllModals === 'function') {
-            closeAllModals();
-          } else {
-            rescheduleAppointmentModal.classList.remove('active');
-            if (modalOverlay) modalOverlay.classList.remove('active');
-          }
+          closeRescheduleModal(true);
           showToast('Appointment rescheduled successfully!');
           if (typeof fetchPatientDetails === 'function') {
             fetchPatientDetails(currentPatientId, currentApptPage);

@@ -1505,7 +1505,9 @@
         }
       }
 
-      loadExistingPrescription();
+      loadExistingPrescription().finally(() => {
+        if (window.OcayurFormGuard) window.OcayurFormGuard.reset('prescriptionForm');
+      });
 
       // ============================================================
       // 7. Submit Prescription
@@ -1684,6 +1686,7 @@
 
             const resData = await response.json();
             if (resData.success) {
+              if (window.OcayurFormGuard) window.OcayurFormGuard.markClean('prescriptionForm');
               toast.classList.add('show');
               setTimeout(() => {
                 toast.classList.remove('show');

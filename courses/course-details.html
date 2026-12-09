@@ -754,7 +754,10 @@
       fetchAndPopulateUserDetails();
       const displayWrap = document.getElementById('checkoutUserDetailsDisplay');
       const formWrap = document.getElementById('checkoutDetailsForm');
-      if (formWrap) formWrap.classList.add('hidden');
+      if (formWrap) {
+        if (window.OcayurFormGuard) window.OcayurFormGuard.markClean(formWrap);
+        formWrap.classList.add('hidden');
+      }
       if (displayWrap) displayWrap.classList.remove('hidden');
 
       viewWorkshopDetails.classList.add('hidden');
@@ -769,14 +772,25 @@
 
     // Step 2 -> Step 1: Back to Workshop Details Page
     function showWorkshopDetailsPage() {
-      viewCheckout.classList.add('hidden');
-      viewWorkshopDetails.classList.remove('hidden');
+      const formWrap = document.getElementById('checkoutDetailsForm');
+      const displayWrap = document.getElementById('checkoutUserDetailsDisplay');
+      const doBack = () => {
+        if (formWrap) formWrap.classList.add('hidden');
+        if (displayWrap) displayWrap.classList.remove('hidden');
+        viewCheckout.classList.add('hidden');
+        viewWorkshopDetails.classList.remove('hidden');
 
-      // Restore Page Header
-      pageMainHeading.textContent = 'Courses & Workshops';
-      pageSubHeading.textContent = 'View & attend workshops';
+        // Restore Page Header
+        pageMainHeading.textContent = 'Courses & Workshops';
+        pageSubHeading.textContent = 'View & attend workshops';
 
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+      if (formWrap && !formWrap.classList.contains('hidden') && window.OcayurFormGuard) {
+        window.OcayurFormGuard.guardClose(formWrap, doBack, 'back');
+        return;
+      }
+      doBack();
     }
 
     // Step 2 -> Step 3: Handle Payment Confirmation (POST to book_workshop.php)
@@ -982,7 +996,10 @@
       if (inputPhone && displayPhone) inputPhone.value = displayPhone;
 
       if (displayWrap) displayWrap.classList.add('hidden');
-      if (formWrap) formWrap.classList.remove('hidden');
+      if (formWrap) {
+        formWrap.classList.remove('hidden');
+        if (window.OcayurFormGuard) window.OcayurFormGuard.reset(formWrap);
+      }
 
       if (inputName) {
         inputName.focus();
@@ -994,11 +1011,16 @@
     function handleCancelDetails() {
       const displayWrap = document.getElementById('checkoutUserDetailsDisplay');
       const formWrap = document.getElementById('checkoutDetailsForm');
-
-      populateLoggedInUserDetails();
-
-      if (formWrap) formWrap.classList.add('hidden');
-      if (displayWrap) displayWrap.classList.remove('hidden');
+      const doCancel = () => {
+        populateLoggedInUserDetails();
+        if (formWrap) formWrap.classList.add('hidden');
+        if (displayWrap) displayWrap.classList.remove('hidden');
+      };
+      if (window.OcayurFormGuard && formWrap) {
+        window.OcayurFormGuard.guardClose(formWrap, doCancel, 'close');
+        return;
+      }
+      doCancel();
     }
 
     // Save Details and return to Initial State (First Image)
@@ -1060,7 +1082,10 @@
       // Switch back to display mode
       const displayWrap = document.getElementById('checkoutUserDetailsDisplay');
       const formWrap = document.getElementById('checkoutDetailsForm');
-      if (formWrap) formWrap.classList.add('hidden');
+      if (formWrap) {
+        if (window.OcayurFormGuard) window.OcayurFormGuard.markClean(formWrap);
+        formWrap.classList.add('hidden');
+      }
       if (displayWrap) displayWrap.classList.remove('hidden');
 
       showToast('Details saved successfully!');

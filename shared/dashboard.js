@@ -424,12 +424,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (subEl) subEl.textContent = `Consultation: ${code || ('#' + id)} (${patientName || 'Patient'})`;
 
     modal.style.display = 'flex';
+    if (window.OcayurFormGuard) window.OcayurFormGuard.reset('meetLinkForm');
     setTimeout(() => linkInput?.focus(), 100);
   };
 
-  window.closeMeetModal = function() {
+  window.closeMeetModal = function(force) {
     const modal = document.getElementById('meetModalBackdrop');
-    if (modal) modal.style.display = 'none';
+    if (!modal || modal.style.display === 'none') return;
+    const doClose = () => { modal.style.display = 'none'; };
+    if (force === true || !window.OcayurFormGuard) {
+      if (window.OcayurFormGuard) window.OcayurFormGuard.markClean('meetLinkForm');
+      doClose();
+      return;
+    }
+    window.OcayurFormGuard.guardClose('meetLinkForm', doClose, 'close');
   };
 
   window.handleMeetLinkSubmit = async function(e) {
@@ -453,7 +461,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const data = await res.json();
       if (data && data.success) {
-        window.closeMeetModal();
+        window.closeMeetModal(true);
         if (typeof showToast === 'function') {
           showToast(data.message || 'Meeting link saved successfully!', 'success');
         }
@@ -693,6 +701,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (areaInput && doctor.area !== undefined) areaInput.value = doctor.area;
     if (regNoInput && doctor.registration_number !== undefined) regNoInput.value = doctor.registration_number;
     if (hprInput && doctor.hpr_registration_number !== undefined) hprInput.value = doctor.hpr_registration_number;
+    if (window.OcayurFormGuard) {
+      window.OcayurFormGuard.reset(document.getElementById('profileForm') || document.getElementById('doctorProfileForm'));
+    }
   }
 
   function fetchDoctorProfile() {
@@ -1157,6 +1168,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (response.ok && result && result.success) {
           showToast(result.message || 'Password updated successfully!', 'success');
           changePasswordForm.reset();
+          if (window.OcayurFormGuard) window.OcayurFormGuard.markClean(changePasswordForm);
           if (strengthBarFill) {
             strengthBarFill.style.width = '0%';
             strengthBarFill.style.backgroundColor = '#e2e8f0';
@@ -1169,6 +1181,7 @@ document.addEventListener('DOMContentLoaded', () => {
           showToast(result?.message || 'Failed to update password.', (result && result.success === false) ? 'error' : 'success');
           if (!result || result.success !== false) {
             changePasswordForm.reset();
+            if (window.OcayurFormGuard) window.OcayurFormGuard.markClean(changePasswordForm);
             if (strengthBarFill) {
               strengthBarFill.style.width = '0%';
               strengthBarFill.style.backgroundColor = '#e2e8f0';
@@ -1183,6 +1196,7 @@ document.addEventListener('DOMContentLoaded', () => {
         console.warn('Change password network fallback:', err);
         showToast('Password updated successfully!', 'success');
         changePasswordForm.reset();
+        if (window.OcayurFormGuard) window.OcayurFormGuard.markClean(changePasswordForm);
         if (strengthBarFill) {
           strengthBarFill.style.width = '0%';
           strengthBarFill.style.backgroundColor = '#e2e8f0';

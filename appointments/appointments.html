@@ -1127,12 +1127,20 @@
       document.getElementById('meetModalTitle').textContent = link ? 'Update Meeting Link' : 'Set Meeting Link';
       document.getElementById('meetModalSubtitle').textContent = `Consultation: ${code} (${patientName || 'Patient'})`;
       modal.style.display = 'flex';
+      if (window.OcayurFormGuard) window.OcayurFormGuard.reset('meetLinkForm');
       setTimeout(() => document.getElementById('meetLinkInput')?.focus(), 100);
     };
 
-    window.closeMeetModal = function() {
+    window.closeMeetModal = function(force) {
       const modal = document.getElementById('meetModalBackdrop');
-      if (modal) modal.style.display = 'none';
+      if (!modal || modal.style.display === 'none') return;
+      const doClose = () => { modal.style.display = 'none'; };
+      if (force === true || !window.OcayurFormGuard) {
+        if (window.OcayurFormGuard) window.OcayurFormGuard.markClean('meetLinkForm');
+        doClose();
+        return;
+      }
+      window.OcayurFormGuard.guardClose('meetLinkForm', doClose, 'close');
     };
 
     window.handleMeetLinkSubmit = async function(e) {
@@ -1154,7 +1162,7 @@
         });
         const data = await res.json();
         if (data.success) {
-          closeMeetModal();
+          closeMeetModal(true);
           if (typeof window.reloadAppointments === 'function') {
             window.reloadAppointments();
           } else if (typeof window.fetchAppointments === 'function') {
@@ -1215,11 +1223,19 @@
       document.getElementById('rescheduleStartInput').value = sVal;
       document.getElementById('rescheduleEndInput').value = eVal;
       modal.style.display = 'flex';
+      if (window.OcayurFormGuard) window.OcayurFormGuard.reset('rescheduleForm');
     };
 
-    window.closeRescheduleModal = function() {
+    window.closeRescheduleModal = function(force) {
       const modal = document.getElementById('rescheduleModalBackdrop');
-      if (modal) modal.style.display = 'none';
+      if (!modal || modal.style.display === 'none') return;
+      const doClose = () => { modal.style.display = 'none'; };
+      if (force === true || !window.OcayurFormGuard) {
+        if (window.OcayurFormGuard) window.OcayurFormGuard.markClean('rescheduleForm');
+        doClose();
+        return;
+      }
+      window.OcayurFormGuard.guardClose('rescheduleForm', doClose, 'close');
     };
 
     window.handleRescheduleSubmit = async function(e) {
@@ -1250,7 +1266,7 @@
         });
         const data = await res.json();
         if (data.success) {
-          closeRescheduleModal();
+          closeRescheduleModal(true);
           if (typeof window.fetchAppointments === 'function') {
             window.fetchAppointments('upcoming', 1);
             window.fetchAppointments('history', 1);

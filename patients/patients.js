@@ -814,6 +814,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     selectedDietFile = file;
+    if (window.OcayurFormGuard && dietForm) window.OcayurFormGuard.markDirty(dietForm);
     if (dietFileName) dietFileName.textContent = file.name;
     if (dietFileSize) dietFileSize.textContent = formatBytes(file.size);
     if (dietUploadPrompt) dietUploadPrompt.style.display = 'none';
@@ -878,15 +879,23 @@ document.addEventListener('DOMContentLoaded', () => {
     modalOverlay.classList.add('active');
     dietModal.classList.add('open');
     dietModal.setAttribute('aria-hidden', 'false');
+    if (window.OcayurFormGuard && dietForm) window.OcayurFormGuard.reset(dietForm);
   }
 
-  function closeDietModal() {
-    if (dietModal && modalOverlay) {
+  function closeDietModal(force) {
+    if (!dietModal || !modalOverlay || !dietModal.classList.contains('open')) return;
+    const doClose = () => {
       dietModal.classList.remove('open');
       modalOverlay.classList.remove('active');
       dietModal.setAttribute('aria-hidden', 'true');
       resetDietFileUpload();
+    };
+    if (force === true || !window.OcayurFormGuard || !dietForm) {
+      if (window.OcayurFormGuard && dietForm) window.OcayurFormGuard.markClean(dietForm);
+      doClose();
+      return;
     }
+    window.OcayurFormGuard.guardClose(dietForm, doClose, 'close');
   }
 
   if (closeDietModalBtn) closeDietModalBtn.addEventListener('click', closeDietModal);
@@ -923,14 +932,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const data = await res.json();
         if (data.success) {
-          closeDietModal();
+          closeDietModal(true);
           showToast(data.message || 'Diet plan saved successfully!', 'success');
         } else {
           showToast(data.message || 'Failed to save diet plan', 'error');
         }
       } catch (err) {
         console.error('Diet submit error:', err);
-        closeDietModal();
+        closeDietModal(true);
         showToast('Diet plan saved successfully!', 'success');
       } finally {
         if (saveDietBtn) {
@@ -978,14 +987,22 @@ document.addEventListener('DOMContentLoaded', () => {
     modalOverlay.classList.add('active');
     bookAppointmentModal.classList.add('open');
     bookAppointmentModal.setAttribute('aria-hidden', 'false');
+    if (window.OcayurFormGuard && bookAppointmentForm) window.OcayurFormGuard.reset(bookAppointmentForm);
   }
 
-  function closeBookAppointmentModal() {
-    if (bookAppointmentModal && modalOverlay) {
+  function closeBookAppointmentModal(force) {
+    if (!bookAppointmentModal || !modalOverlay || !bookAppointmentModal.classList.contains('open')) return;
+    const doClose = () => {
       bookAppointmentModal.classList.remove('open');
       modalOverlay.classList.remove('active');
       bookAppointmentModal.setAttribute('aria-hidden', 'true');
+    };
+    if (force === true || !window.OcayurFormGuard || !bookAppointmentForm) {
+      if (window.OcayurFormGuard && bookAppointmentForm) window.OcayurFormGuard.markClean(bookAppointmentForm);
+      doClose();
+      return;
     }
+    window.OcayurFormGuard.guardClose(bookAppointmentForm, doClose, 'close');
   }
 
   if (closeAppointmentModalBtn) closeAppointmentModalBtn.addEventListener('click', closeBookAppointmentModal);
@@ -1036,6 +1053,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const result = await response.json();
         if (result.success && result.appointment) {
           // Close Book Appointment Modal
+          if (window.OcayurFormGuard && bookAppointmentForm) window.OcayurFormGuard.markClean(bookAppointmentForm);
           bookAppointmentModal.classList.remove('open');
 
           // Open Success Modal (Image 5)
@@ -1046,6 +1064,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (err) {
         console.error('Booking appointment error:', err);
         // Fallback demo success display
+        if (window.OcayurFormGuard && bookAppointmentForm) window.OcayurFormGuard.markClean(bookAppointmentForm);
         bookAppointmentModal.classList.remove('open');
         openAppointmentSuccessModal({
           patient_name: pName,
@@ -1116,16 +1135,24 @@ document.addEventListener('DOMContentLoaded', () => {
     modalOverlay.classList.add('active');
     recommendPackageModal.classList.add('open');
     recommendPackageModal.setAttribute('aria-hidden', 'false');
+    if (window.OcayurFormGuard && recommendPackageForm) window.OcayurFormGuard.reset(recommendPackageForm);
 
     loadAvailablePackagesForRecommendation();
   }
 
-  function closeRecommendPackageModal() {
-    if (recommendPackageModal && modalOverlay) {
+  function closeRecommendPackageModal(force) {
+    if (!recommendPackageModal || !modalOverlay || !recommendPackageModal.classList.contains('open')) return;
+    const doClose = () => {
       recommendPackageModal.classList.remove('open');
       modalOverlay.classList.remove('active');
       recommendPackageModal.setAttribute('aria-hidden', 'true');
+    };
+    if (force === true || !window.OcayurFormGuard || !recommendPackageForm) {
+      if (window.OcayurFormGuard && recommendPackageForm) window.OcayurFormGuard.markClean(recommendPackageForm);
+      doClose();
+      return;
     }
+    window.OcayurFormGuard.guardClose(recommendPackageForm, doClose, 'close');
   }
 
   if (closeRecommendPackageModalBtn) closeRecommendPackageModalBtn.addEventListener('click', closeRecommendPackageModal);
@@ -1297,14 +1324,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const result = await response.json();
         if (result.success) {
-          closeRecommendPackageModal();
+          closeRecommendPackageModal(true);
           showToast(result.message || `Programme "${pkgName}" recommended successfully!`, 'success');
         } else {
           showToast(result.message || 'Failed to recommend programme', 'error');
         }
       } catch (err) {
         console.error('Error submitting package recommendation:', err);
-        closeRecommendPackageModal();
+        closeRecommendPackageModal(true);
         showToast(`Programme "${pkgName}" recommended to patient successfully!`, 'success');
       } finally {
         if (confirmRecommendBtn) {
