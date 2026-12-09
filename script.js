@@ -33,10 +33,34 @@ document.addEventListener('DOMContentLoaded', () => {
   const localDoctor = localStorage.getItem('ocayur_doctor') || localStorage.getItem('panchved_doctor');
   const isDoctorLogoutAction = window.location.hash === '#logout' || window.location.search.includes('logout=true');
 
+  // Log session resume when doctor auto-logs in via Remember Me / localStorage
+  const logDoctorSessionResume = (docObj) => {
+    try {
+      if (!docObj || (!docObj.id && !docObj.doctor_id && !docObj.doctorid)) return;
+      const payload = JSON.stringify({
+        doctor_id: docObj.id || docObj.doctor_id || 0,
+        doctor_code: docObj.doctorid || '',
+        phone_number: docObj.phone_number || ''
+      });
+      if (navigator.sendBeacon) {
+        const blob = new Blob([payload], { type: 'application/json' });
+        navigator.sendBeacon('api/log_session_resume.php', blob);
+      } else {
+        fetch('api/log_session_resume.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true
+        }).catch(() => {});
+      }
+    } catch (_) {}
+  };
+
   if (!isDoctorLogoutAction && isDoctorRemembered && localDoctor) {
     let targetUrl = 'dashboard/dashboard.html';
     try {
       const parsedDoc = JSON.parse(localDoctor);
+      logDoctorSessionResume(parsedDoc);
       if (parsedDoc && parsedDoc.allow_consultations !== undefined && parsedDoc.allow_consultations !== null && Number(parsedDoc.allow_consultations) === 0) {
         targetUrl = 'courses/courses.html';
       }
@@ -59,6 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('ocayur_doctor', JSON.stringify(data.doctor));
         localStorage.setItem('panchved_doctor', JSON.stringify(data.doctor));
         localStorage.setItem('panchved_doctor_logged_in', 'true');
+        logDoctorSessionResume(data.doctor);
         const isWorkshopOnly = data.doctor.allow_consultations !== undefined && data.doctor.allow_consultations !== null && Number(data.doctor.allow_consultations) === 0;
         window.location.replace(isWorkshopOnly ? 'courses/courses.html' : 'dashboard/dashboard.html');
       }
