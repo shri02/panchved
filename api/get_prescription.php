@@ -26,6 +26,8 @@ set_error_handler(function($severity, $message, $file, $line) {
     throw new ErrorException($message, 0, $severity, $file, $line);
 });
 
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
 try {
     require_once __DIR__ . '/database.php';
 
@@ -184,8 +186,9 @@ try {
         }
     }
 
-    // 5. Fallback by patient_id
-    if (!$rxRecord && $patientId > 0) {
+    // 5. Fallback by patient_id ONLY when no specific appointment_id or prescription_id was requested
+    $hasSpecificTarget = ($prescriptionId > 0 || $appointmentId > 0 || !empty($rawAppointmentId));
+    if (!$hasSpecificTarget && !$rxRecord && $patientId > 0) {
         $rxStmt = mysqli_prepare($connection1, "SELECT * FROM `prescriptions` WHERE `patient_id` = ? ORDER BY `id` DESC LIMIT 1");
         if ($rxStmt) {
             mysqli_stmt_bind_param($rxStmt, "i", $patientId);
@@ -196,8 +199,8 @@ try {
         }
     }
 
-    // 6. Fallback: check `appointments` table by patient_id
-    if (!$rxRecord && $patientId > 0) {
+    // 6. Fallback: check `appointments` table by patient_id ONLY when no specific target was requested
+    if (!$hasSpecificTarget && !$rxRecord && $patientId > 0) {
         $aStmt = mysqli_prepare($connection1, "SELECT `prescription`, `notes`, `appointment_date`, `appointment_time`, `doctor_name` 
                                                FROM `appointments` 
                                                WHERE `patient_id` = ? AND `prescription` IS NOT NULL AND `prescription` != '' 

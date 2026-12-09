@@ -853,7 +853,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const apptTime = appt.time || '--';
         const apptPackage = appt.package || 'General Consultation';
         const statusClass = (appt.status || '').toLowerCase() === 'completed' ? 'status-completed' : 'status-scheduled';
-        const prescriptionLink = `../appointments/add-prescription.html?patient_id=${encodeURIComponent(pId)}&appointment_id=${encodeURIComponent(apptId)}&id=${encodeURIComponent(appt.id)}`;
+        const hasRx = !!appt.has_prescription;
+        const prescriptionLink = `../appointments/add-prescription.html?patient_id=${encodeURIComponent(pId)}&appointment_id=${encodeURIComponent(apptId)}&id=${encodeURIComponent(appt.id)}${hasRx ? '&mode=edit' : ''}`;
 
         return `
           <a href="${prescriptionLink}" class="select-appt-card" style="display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; text-decoration: none; color: inherit; transition: all 0.2s ease;">
@@ -872,7 +873,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
             </div>
             <div style="display: flex; align-items: center; gap: 6px; color: #0d9488; font-size: 13px; font-weight: 600;">
-              <span>Select</span>
+              <span>${hasRx ? 'Edit Rx' : 'Add Rx'}</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
@@ -933,7 +934,11 @@ document.addEventListener('DOMContentLoaded', () => {
           }
 
           if (rxAddNewBtn) {
-            rxAddNewBtn.href = '../appointments/add-prescription.html?patient_id=' + encodeURIComponent(pId);
+            rxAddNewBtn.href = '#';
+            rxAddNewBtn.onclick = (e) => {
+              e.preventDefault();
+              openSelectAppointmentModal();
+            };
           }
 
           if (rxPatientName) rxPatientName.textContent = rx.patient_name || currentPatientData?.full_name || '--';
@@ -1121,7 +1126,11 @@ document.addEventListener('DOMContentLoaded', () => {
           if (rxHistoryBar) rxHistoryBar.style.display = 'none';
           if (rxEmptyState) rxEmptyState.style.display = 'block';
           if (rxCreatePrescriptionBtn) {
-            rxCreatePrescriptionBtn.href = '../appointments/add-prescription.html?patient_id=' + encodeURIComponent(pId);
+            rxCreatePrescriptionBtn.href = '#';
+            rxCreatePrescriptionBtn.onclick = (e) => {
+              e.preventDefault();
+              openSelectAppointmentModal();
+            };
           }
         }
       } else {
@@ -1130,7 +1139,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (rxHistoryBar) rxHistoryBar.style.display = 'none';
         if (rxEmptyState) rxEmptyState.style.display = 'block';
         if (rxCreatePrescriptionBtn) {
-          rxCreatePrescriptionBtn.href = '../appointments/add-prescription.html?patient_id=' + encodeURIComponent(currentPatientId || '');
+          rxCreatePrescriptionBtn.href = '#';
+          rxCreatePrescriptionBtn.onclick = (e) => {
+            e.preventDefault();
+            openSelectAppointmentModal();
+          };
         }
       }
     } catch (err) {
@@ -1140,7 +1153,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (rxHistoryBar) rxHistoryBar.style.display = 'none';
       if (rxEmptyState) rxEmptyState.style.display = 'block';
       if (rxCreatePrescriptionBtn) {
-        rxCreatePrescriptionBtn.href = '../appointments/add-prescription.html?patient_id=' + encodeURIComponent(currentPatientId || '');
+        rxCreatePrescriptionBtn.href = '#';
+        rxCreatePrescriptionBtn.onclick = (e) => {
+          e.preventDefault();
+          openSelectAppointmentModal();
+        };
       }
     }
 

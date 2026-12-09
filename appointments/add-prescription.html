@@ -913,13 +913,23 @@
       if (/^\d+$/.test(appointmentId) && appointmentDbId <= 0) {
         appointmentDbId = parseInt(appointmentId, 10);
       }
-      if (patientId <= 0) patientId = 1;
 
       const isEditMode = (urlParams.get('mode') === 'edit');
       const pageTitleEl = document.querySelector('.page-title');
       const welcomeSubEl = document.querySelector('.welcome-subtitle');
       const btnSubmitPrescription = document.getElementById('btnSubmitPrescription');
       const toast = document.getElementById('prescriptionToast');
+
+      if (!appointmentDbId && !appointmentId) {
+        if (welcomeSubEl) {
+          welcomeSubEl.textContent = 'No appointment selected. Please open a prescription from an appointment or patient consultation list.';
+          welcomeSubEl.style.color = '#dc2626';
+        }
+        if (btnSubmitPrescription) {
+          btnSubmitPrescription.disabled = true;
+          btnSubmitPrescription.title = 'Select an appointment first';
+        }
+      }
 
       if (isEditMode) {
         document.title = 'Ocayur - Edit Prescription';
@@ -1341,7 +1351,7 @@
 
       async function loadExistingPrescription() {
         const queryTarget = appointmentDbId || appointmentId;
-        if (!queryTarget && !patientId) return;
+        if (!queryTarget) return;
 
         try {
           const fetchUrl = `../api/get_prescription.php?appointment_id=${encodeURIComponent(queryTarget)}&patient_id=${encodeURIComponent(patientId || '')}`;

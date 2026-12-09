@@ -36,6 +36,8 @@ set_error_handler(function($severity, $message, $file, $line) {
     throw new ErrorException($message, 0, $severity, $file, $line);
 });
 
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
 try {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         sendDeleteRxResponse(false, 'Only POST requests are allowed.', [], 405);
@@ -137,31 +139,30 @@ try {
     // Record Activity
     try {
         if (function_exists('getCurrentActor') && function_exists('recordActivity')) {
-            $actor = getCurrentActor('Doctor');
-            $docId = $actor['user_id'] ?: ($doctorId ?: null);
-            $docName = $actor['user_name'] ?: ($doctorName ?: 'Doctor');
+            $actor = getCurrentActor();
+            $docId = $actor['id'] ?: ($doctorId ?: null);
+            $docName = ($actor['name'] && $actor['name'] !== 'System') ? $actor['name'] : ($doctorName ?: 'Doctor');
 
             $identifier = $resolvedApptCode ?: ($appointmentCode ?: "#{$resolvedApptId}");
             $desc = "Doctor {$docName} removed prescription for consultation {$identifier}" . (!empty($patientName) ? " (Patient: {$patientName})" : "");
 
-            recordActivity(
-                $connection1,
-                'Prescription',
-                'prescription.removed',
-                $desc,
-                'Prescription',
-                $resolvedApptId ?: $targetId,
-                $identifier,
-                [
+            recordActivity($connection1, [
+                'actor_type'  => 'Doctor',
+                'actor_id'    => $docId,
+                'actor_name'  => $docName,
+                'module'      => 'Prescription',
+                'action'      => 'prescription.removed',
+                'entity_type' => 'Prescription',
+                'entity_id'   => (string)($resolvedApptId ?: $targetId),
+                'entity_name' => $identifier,
+                'description' => $desc,
+                'metadata'    => [
                     'appointment_id' => $identifier,
-                    'patient_name' => $patientName,
-                    'doctor_id' => $docId,
-                    'doctor_name' => $docName
-                ],
-                'Doctor',
-                $docId,
-                $docName
-            );
+                    'patient_name'   => $patientName,
+                    'doctor_id'      => $docId,
+                    'doctor_name'    => $docName
+                ]
+            ]);
         }
     } catch (Throwable $logEx) {
         error_log("Prescription removal activity log notice: " . $logEx->getMessage());

@@ -36,6 +36,8 @@ set_error_handler(function($severity, $message, $file, $line) {
     throw new ErrorException($message, 0, $severity, $file, $line);
 });
 
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
 try {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         sendPrescriptionResponse(false, 'Only POST requests are allowed.', [], 405);
@@ -111,11 +113,13 @@ try {
         }
     }
 
-    if ($targetAppt) {
-        $appointmentId = intval($targetAppt['id']);
-        if ($patientId <= 0 && !empty($targetAppt['patient_id'])) {
-            $patientId = intval($targetAppt['patient_id']);
-        }
+    if (!$targetAppt) {
+        sendPrescriptionResponse(false, 'A valid appointment is required to issue or update a prescription.', [], 400);
+    }
+
+    $appointmentId = intval($targetAppt['id']);
+    if ($patientId <= 0 && !empty($targetAppt['patient_id'])) {
+        $patientId = intval($targetAppt['patient_id']);
     }
 
     // Doctor Info - dynamically resolve from session, appointment, or doctors table
@@ -252,12 +256,28 @@ try {
 
     $prescriptionText = implode("\n", $prescriptionTextLines);
 
-    // 1. Insert into `prescriptions` table in MySQL (inspecting available columns for forward/backward compatibility)
+    // 1. Upsert into `prescriptions` table (1 prescription per appointment: UPDATE if exists, INSERT if new)
     $symptomsStr = is_array($symptoms) ? json_encode($symptoms, JSON_UNESCAPED_UNICODE) : strval($symptoms);
     $medicationsStr = json_encode($medications, JSON_UNESCAPED_UNICODE);
-    $rxCode = 'RX-' . date('ymd') . '-' . strtoupper(substr(md5(uniqid()), 0, 4));
     $today = date('Y-m-d');
     $timeNow = date('h:i A');
+
+    $existingRxId = 0;
+    $rxCode = 'RX-' . date('ymd') . '-' . strtoupper(substr(md5(uniqid()), 0, 4));
+    $chkRxStmt = mysqli_prepare($connection1, "SELECT `id`, `prescription_code` FROM `prescriptions` WHERE `appointment_id` = ? ORDER BY `id` DESC LIMIT 1");
+    if ($chkRxStmt) {
+        mysqli_stmt_bind_param($chkRxStmt, "i", $appointmentId);
+        mysqli_stmt_execute($chkRxStmt);
+        $chkRxRes = mysqli_stmt_get_result($chkRxStmt);
+        if ($chkRxRow = mysqli_fetch_assoc($chkRxRes)) {
+            $existingRxId = intval($chkRxRow['id']);
+            if (!empty($chkRxRow['prescription_code'])) {
+                $rxCode = $chkRxRow['prescription_code'];
+            }
+        }
+        mysqli_stmt_close($chkRxStmt);
+    }
+    $isUpdate = ($existingRxId > 0);
 
     $existingCols = [];
     $colRes = mysqli_query($connection1, "SHOW COLUMNS FROM `prescriptions`");
@@ -267,7 +287,7 @@ try {
         }
     }
 
-    $rxInsertFields = [
+    $rxFields = [
         ['col' => 'prescription_code', 'type' => 's', 'val' => $rxCode],
         ['col' => 'patient_id', 'type' => 'i', 'val' => $patientId],
         ['col' => 'patient_name', 'type' => 's', 'val' => $patientName],
@@ -307,105 +327,85 @@ try {
 
     foreach ($optionalFields as $opt) {
         if (isset($existingCols[$opt['col']])) {
-            $rxInsertFields[] = $opt;
+            $rxFields[] = $opt;
         }
     }
 
-    $colNames = array_map(fn($f) => '`' . $f['col'] . '`', $rxInsertFields);
-    $placeholders = array_fill(0, count($rxInsertFields), '?');
-    $bindTypes = implode('', array_map(fn($f) => $f['type'], $rxInsertFields));
-    $bindVals = array_map(fn($f) => $f['val'], $rxInsertFields);
+    if ($isUpdate) {
+        $setClauses = array_map(fn($f) => '`' . $f['col'] . '` = ?', $rxFields);
+        $bindTypes = implode('', array_map(fn($f) => $f['type'], $rxFields)) . 'i';
+        $bindVals = array_map(fn($f) => $f['val'], $rxFields);
+        $bindVals[] = $existingRxId;
 
-    $rxSql = "INSERT INTO `prescriptions` (" . implode(', ', $colNames) . ") VALUES (" . implode(', ', $placeholders) . ")";
-    $rxStmt = mysqli_prepare($connection1, $rxSql);
-    if ($rxStmt) {
-        mysqli_stmt_bind_param($rxStmt, $bindTypes, ...$bindVals);
-        mysqli_stmt_execute($rxStmt);
-        mysqli_stmt_close($rxStmt);
-    }
-
-    // 2. Update appointment if appointment_id given, or link latest patient appointment
-    $saved = false;
-    if ($appointmentId > 0) {
-        $stmt = mysqli_prepare($connection1, "UPDATE `appointments` SET `prescription` = ?, `notes` = ? WHERE `id` = ?");
-        if ($stmt) {
-            mysqli_stmt_bind_param($stmt, "ssi", $prescriptionJson, $notes, $appointmentId);
-            $saved = mysqli_stmt_execute($stmt);
-            mysqli_stmt_close($stmt);
+        $rxSql = "UPDATE `prescriptions` SET " . implode(', ', $setClauses) . " WHERE `id` = ?";
+        $rxStmt = mysqli_prepare($connection1, $rxSql);
+        if ($rxStmt) {
+            mysqli_stmt_bind_param($rxStmt, $bindTypes, ...$bindVals);
+            mysqli_stmt_execute($rxStmt);
+            mysqli_stmt_close($rxStmt);
         }
-    } elseif ($patientId > 0) {
-        // Find latest appointment for patient
-        $findStmt = mysqli_prepare($connection1, "SELECT `id` FROM `appointments` WHERE `patient_id` = ? ORDER BY `id` DESC LIMIT 1");
-        if ($findStmt) {
-            mysqli_stmt_bind_param($findStmt, "i", $patientId);
-            mysqli_stmt_execute($findStmt);
-            $fRes = mysqli_stmt_get_result($findStmt);
-            if ($row = mysqli_fetch_assoc($fRes)) {
-                $targetApptId = intval($row['id']);
-                $uStmt = mysqli_prepare($connection1, "UPDATE `appointments` SET `prescription` = ?, `notes` = ? WHERE `id` = ?");
-                if ($uStmt) {
-                    mysqli_stmt_bind_param($uStmt, "ssi", $prescriptionJson, $notes, $targetApptId);
-                    $saved = mysqli_stmt_execute($uStmt);
-                    mysqli_stmt_close($uStmt);
-                }
-            }
-            mysqli_stmt_close($findStmt);
+    } else {
+        $colNames = array_map(fn($f) => '`' . $f['col'] . '`', $rxFields);
+        $placeholders = array_fill(0, count($rxFields), '?');
+        $bindTypes = implode('', array_map(fn($f) => $f['type'], $rxFields));
+        $bindVals = array_map(fn($f) => $f['val'], $rxFields);
+
+        $rxSql = "INSERT INTO `prescriptions` (" . implode(', ', $colNames) . ") VALUES (" . implode(', ', $placeholders) . ")";
+        $rxStmt = mysqli_prepare($connection1, $rxSql);
+        if ($rxStmt) {
+            mysqli_stmt_bind_param($rxStmt, $bindTypes, ...$bindVals);
+            mysqli_stmt_execute($rxStmt);
+            $existingRxId = mysqli_insert_id($connection1);
+            mysqli_stmt_close($rxStmt);
         }
     }
 
-    // If no appointment exists, create one with prescription
-    if (!$saved && $patientId > 0) {
-        $code = 'APT-' . date('ymd') . '-' . strtoupper(substr(md5(uniqid()), 0, 4));
-        $insStmt = mysqli_prepare($connection1, "INSERT INTO `appointments` (`appointment_id`, `patient_id`, `patient_name`, `doctor_id`, `doctor_name`, `appointment_date`, `appointment_time`, `prescription`, `status`, `notes`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Completed', ?)");
-        if ($insStmt) {
-            mysqli_stmt_bind_param($insStmt, "sisisssss", $code, $patientId, $patientName, $doctorId, $doctorName, $today, $timeNow, $prescriptionJson, $notes);
-            $saved = mysqli_stmt_execute($insStmt);
-            $newApptId = mysqli_insert_id($connection1);
-            mysqli_stmt_close($insStmt);
-            if ($saved && $newApptId > 0) {
-                $chkBookedBy = @mysqli_query($connection1, "SHOW COLUMNS FROM `appointments` LIKE 'booked_by'");
-                if ($chkBookedBy && mysqli_num_rows($chkBookedBy) > 0) {
-                    @mysqli_query($connection1, "UPDATE `appointments` SET `booked_by` = 'Doctor' WHERE `id` = {$newApptId}");
-                }
-            }
-        }
+    // 2. Sync prescription JSON onto the exact appointment record
+    $stmt = mysqli_prepare($connection1, "UPDATE `appointments` SET `prescription` = ?, `notes` = ? WHERE `id` = ?");
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, "ssi", $prescriptionJson, $notes, $appointmentId);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
     }
 
     // Record activity (safely wrapped so log failure never breaks primary action)
     try {
         if (function_exists('getCurrentActor') && function_exists('recordActivity')) {
-            $actor = getCurrentActor('Doctor');
-            $docId = $actor['user_id'] ?: ($doctorId ?: null);
-            $docName = $actor['user_name'] ?: ($doctorName ?: 'Doctor');
+            $actor = getCurrentActor();
+            $docId = $actor['id'] ?: ($doctorId ?: null);
+            $docName = ($actor['name'] && $actor['name'] !== 'System') ? $actor['name'] : ($doctorName ?: 'Doctor');
 
-            recordActivity(
-                $connection1,
-                'Prescription',
-                'prescription.saved',
-                "Dr. {$docName} saved prescription {$rxCode} for {$patientName} (Diagnosis: {$diagnosis})",
-                'Prescription',
-                $appointmentId ?: $patientId,
-                $rxCode,
-                [
+            recordActivity($connection1, [
+                'actor_type'  => 'Doctor',
+                'actor_id'    => $docId,
+                'actor_name'  => $docName,
+                'module'      => 'Prescription',
+                'action'      => $isUpdate ? 'prescription.updated' : 'prescription.saved',
+                'entity_type' => 'Prescription',
+                'entity_id'   => (string)($existingRxId ?: $appointmentId),
+                'entity_name' => $rxCode,
+                'description' => "Dr. {$docName} " . ($isUpdate ? 'updated' : 'saved') . " prescription {$rxCode} for {$patientName} (Diagnosis: {$diagnosis})",
+                'metadata'    => [
+                    'prescription_id'   => $existingRxId,
                     'prescription_code' => $rxCode,
-                    'patient_id' => $patientId,
-                    'patient_name' => $patientName,
-                    'doctor_id' => $docId,
-                    'doctor_name' => $docName,
-                    'diagnosis' => $diagnosis,
-                    'appointment_id' => $appointmentId
-                ],
-                'Doctor',
-                $docId,
-                $docName
-            );
+                    'patient_id'        => $patientId,
+                    'patient_name'      => $patientName,
+                    'doctor_id'         => $docId,
+                    'doctor_name'       => $docName,
+                    'diagnosis'         => $diagnosis,
+                    'appointment_id'    => $appointmentId
+                ]
+            ]);
         }
     } catch (Throwable $logEx) {
         error_log("Prescription activity logging notice: " . $logEx->getMessage());
     }
 
-    sendPrescriptionResponse(true, 'Prescription added and saved successfully!', [
-        'prescription' => $prescriptionData
+    sendPrescriptionResponse(true, $isUpdate ? 'Prescription updated successfully!' : 'Prescription added and saved successfully!', [
+        'prescription' => $prescriptionData,
+        'prescription_id' => $existingRxId,
+        'prescription_code' => $rxCode,
+        'updated' => $isUpdate
     ]);
 
 } catch (mysqli_sql_exception $e) {
