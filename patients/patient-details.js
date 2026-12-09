@@ -348,6 +348,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
               <!-- Step 1: Action Dropdown Menu (Image 1: Change Status & Add Prescription) -->
               <div class="appt-dropdown-menu" id="appt-dropdown-${idx}">
+                <button type="button" class="appt-dropdown-item" onclick="openRescheduleForAppointment(${appt.id}, '${escapeHtml(appt.appointment_id)}', '${escapeHtml(appt.appointment_date || appt.date || '')}', '${escapeHtml(appt.appointment_time || appt.time || '')}')">
+                  <span class="appt-dropdown-item-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                      <line x1="16" y1="2" x2="16" y2="6"></line>
+                      <line x1="8" y1="2" x2="8" y2="6"></line>
+                      <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                  </span>
+                  <span>Reschedule</span>
+                </button>
                 <button type="button" class="appt-dropdown-item btn-trigger-status-popover" data-idx="${idx}">
                   <span class="appt-dropdown-item-icon">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1270,5 +1281,125 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Network error while removing prescription.', true);
     }
   };
+
+  // Reschedule Appointment Modal Logic
+  const rescheduleAppointmentModal = document.getElementById('rescheduleAppointmentModal');
+  const closeRescheduleModalBtn = document.getElementById('closeRescheduleModalBtn');
+  const rescheduleAppointmentForm = document.getElementById('rescheduleAppointmentForm');
+  const confirmRescheduleBtn = document.getElementById('confirmRescheduleBtn');
+
+  const parseTo24Hr = (tStr) => {
+    if (!tStr) return '';
+    const m = tStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+    if (!m) return '';
+    let h = parseInt(m[1], 10);
+    const min = m[2];
+    const ampm = m[3] ? m[3].toUpperCase() : '';
+    if (ampm === 'PM' && h < 12) h += 12;
+    if (ampm === 'AM' && h === 12) h = 0;
+    return String(h).padStart(2, '0') + ':' + min;
+  };
+
+  const toISODate = (dStr) => {
+    if (!dStr) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dStr.trim())) return dStr.trim();
+    const d = new Date(dStr);
+    return !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+  };
+
+  window.openRescheduleForAppointment = function(apptId, apptCode, dateStr, timeStr) {
+    if (!rescheduleAppointmentModal) return;
+    document.querySelectorAll('.appt-dropdown-menu.show').forEach(el => el.classList.remove('show'));
+    document.getElementById('rescheduleApptId').value = apptId || '';
+    document.getElementById('rescheduleApptCode').value = apptCode || '';
+    document.getElementById('rescheduleApptSubtitle').textContent = `Consultation: ${apptCode || '#' + apptId}`;
+    document.getElementById('rescheduleCurrentSlot').textContent = `Current: ${dateStr || '--'} • ${timeStr || '--'}`;
+    document.getElementById('rescheduleDateInput').value = toISODate(dateStr);
+
+    let sVal = '10:00';
+    let eVal = '10:45';
+    if (timeStr && timeStr.includes('-')) {
+      const parts = timeStr.split('-');
+      const p1 = parseTo24Hr(parts[0]);
+      const p2 = parseTo24Hr(parts[1]);
+      if (p1) sVal = p1;
+      if (p2) eVal = p2;
+    }
+    document.getElementById('rescheduleStartTimeInput').value = sVal;
+    document.getElementById('rescheduleEndTimeInput').value = eVal;
+
+    if (typeof openModal === 'function') {
+      openModal(rescheduleAppointmentModal);
+    } else {
+      rescheduleAppointmentModal.classList.add('active');
+      if (modalOverlay) modalOverlay.classList.add('active');
+    }
+  };
+
+  if (closeRescheduleModalBtn) {
+    closeRescheduleModalBtn.addEventListener('click', () => {
+      if (typeof closeAllModals === 'function') {
+        closeAllModals();
+      } else {
+        rescheduleAppointmentModal.classList.remove('active');
+        if (modalOverlay) modalOverlay.classList.remove('active');
+      }
+    });
+  }
+
+  if (rescheduleAppointmentForm) {
+    rescheduleAppointmentForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('rescheduleApptId').value;
+      const appointment_id = document.getElementById('rescheduleApptCode').value;
+      const appointment_date = document.getElementById('rescheduleDateInput').value;
+      const start_time = document.getElementById('rescheduleStartTimeInput').value;
+      const end_time = document.getElementById('rescheduleEndTimeInput').value;
+
+      let doctor_id = 0;
+      let doctor_name = '';
+      try {
+        const doc = JSON.parse((localStorage.getItem('ocayur_doctor') || localStorage.getItem('panchved_doctor') || localStorage.getItem('ocayur_user') || localStorage.getItem('panchved_user')) || '{}');
+        doctor_id = parseInt(doc.id || doc.doctor_id || 0, 10) || 0;
+        doctor_name = doc.full_name || doc.name || '';
+      } catch (_) {}
+
+      const origText = confirmRescheduleBtn ? confirmRescheduleBtn.textContent : 'Save New Schedule';
+      try {
+        if (confirmRescheduleBtn) {
+          confirmRescheduleBtn.disabled = true;
+          confirmRescheduleBtn.textContent = 'Saving...';
+        }
+        const res = await fetch('../api/reschedule_appointment.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ id, appointment_id, appointment_date, start_time, end_time, doctor_id, doctor_name })
+        });
+        const data = await res.json();
+        if (data.success) {
+          if (typeof closeAllModals === 'function') {
+            closeAllModals();
+          } else {
+            rescheduleAppointmentModal.classList.remove('active');
+            if (modalOverlay) modalOverlay.classList.remove('active');
+          }
+          showToast('Appointment rescheduled successfully!');
+          if (typeof fetchPatientDetails === 'function') {
+            fetchPatientDetails(currentPatientId, currentApptPage);
+          }
+        } else {
+          showToast(data.message || 'Could not reschedule appointment.', true);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Network error while rescheduling appointment.', true);
+      } finally {
+        if (confirmRescheduleBtn) {
+          confirmRescheduleBtn.disabled = false;
+          confirmRescheduleBtn.textContent = origText;
+        }
+      }
+    });
+  }
 
 });
