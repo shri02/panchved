@@ -41,7 +41,29 @@ try {
         exit();
     }
 
-    // Auto-restore doctor session from remember-me cookie if session is expired
+    // Enforce 1-hour (3600s) session timeout for doctors
+    $sessionMaxAge = 3600;
+    if ((!empty($_SESSION['doctor_id']) || !empty($_SESSION['user_id'])) && !empty($_SESSION['doctor_login_at'])) {
+        if ((time() - (int)$_SESSION['doctor_login_at']) >= $sessionMaxAge) {
+            $_SESSION = [];
+            if (ini_get("session.use_cookies")) {
+                $params = session_get_cookie_params();
+                setcookie(session_name(), '', time() - 42000, $params["path"], $params["domain"], $params["secure"], $params["httponly"]);
+            }
+            $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
+            setcookie('ocayur_doctor_remember', '', time() - 42000, '/', '', $isSecure, true);
+            @session_destroy();
+            echo json_encode([
+                'success' => false,
+                'logged_in' => false,
+                'expired' => true,
+                'message' => 'Session expired after 1 hour. Please log in again.'
+            ]);
+            exit();
+        }
+    }
+
+    // Auto-restore doctor session from remember-me cookie if session is expired (within 1-hour window)
     if (empty($_SESSION['doctor_id']) && empty($_SESSION['user_id']) && !empty($_COOKIE['ocayur_doctor_remember'])) {
         $salt = 'ocayur_doctor_remember_salt_2026';
         $parts = explode(':', $_COOKIE['ocayur_doctor_remember'], 3);
@@ -61,11 +83,12 @@ try {
                 if ($docFromCookie && (empty($docFromCookie['status']) || strtolower($docFromCookie['status']) !== 'inactive')) {
                     $expectedSig = hash_hmac('sha256', $cookieDocId . '|' . $cookieExpiry . '|' . ($docFromCookie['phone_number'] ?? ''), $salt);
                     if (hash_equals($expectedSig, $cookieSig)) {
-                        // Valid remember cookie - restore session
+                        // Valid remember cookie - restore session preserving original login timestamp
                         $_SESSION['doctor_id'] = $docFromCookie['id'];
                         $_SESSION['doctor_code'] = $docFromCookie['doctorid'] ?? ('DOC' . str_pad($docFromCookie['id'], 6, '0', STR_PAD_LEFT));
                         $_SESSION['doctor_profile'] = $docFromCookie;
                         $_SESSION['role'] = 'Doctor';
+                        $_SESSION['doctor_login_at'] = $cookieExpiry - 3600;
                     }
                 }
             }

@@ -56,7 +56,11 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (_) {}
   };
 
-  if (!isDoctorLogoutAction && isDoctorRemembered && localDoctor) {
+  const DOCTOR_SESSION_MAX_MS = 60 * 60 * 1000; // 1 hour
+  const loginAtMs = Number(localStorage.getItem('ocayur_doctor_login_at') || '0');
+  const isSessionFresh = loginAtMs > 0 && (Date.now() - loginAtMs) < DOCTOR_SESSION_MAX_MS;
+
+  if (!isDoctorLogoutAction && isDoctorRemembered && localDoctor && isSessionFresh) {
     let targetUrl = 'dashboard/dashboard.html';
     try {
       const parsedDoc = JSON.parse(localDoctor);
@@ -626,6 +630,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.user) {
           localStorage.setItem('ocayur_user', JSON.stringify(data.user)); localStorage.setItem('panchved_user', JSON.stringify(data.user));
         }
+        localStorage.setItem('ocayur_doctor_login_at', String(Date.now()));
 
         const doctorName = data.doctor?.full_name || data.user?.full_name || 'Doctor';
         const isWorkshopOnly = data.doctor && data.doctor.allow_consultations !== undefined && data.doctor.allow_consultations !== null && Number(data.doctor.allow_consultations) === 0;

@@ -61,6 +61,7 @@
       } catch (_) {}
       localStorage.removeItem('panchved_doctor_logged_in');
       localStorage.removeItem('panchved_doctor_remember_me');
+      localStorage.removeItem('ocayur_doctor_login_at');
       localStorage.removeItem('ocayur_doctor');
       localStorage.removeItem('panchved_doctor');
       localStorage.removeItem('ocayur_user');
@@ -158,9 +159,34 @@
   // Backwards compatibility alias
   window.PanchvedAuth = window.OcayurAuth;
 
-  // Wire up auth guard + logout handlers globally
+  // Wire up auth guard + 1-hour doctor session timeout + logout handlers globally
   document.addEventListener('DOMContentLoaded', () => {
+    const DOCTOR_SESSION_MAX_MS = 60 * 60 * 1000; // 1 hour
     const isPortalSubpage = isInSubfolder && !window.location.pathname.includes('terms-and-conditions.html');
+
+    const enforceDoctorSessionTimeout = () => {
+      if (!isPortalSubpage || !window.OcayurAuth.isLoggedIn()) return false;
+      const rawLoginAt = Number(localStorage.getItem('ocayur_doctor_login_at') || '0');
+      if (!rawLoginAt) {
+        localStorage.setItem('ocayur_doctor_login_at', String(Date.now()));
+        return false;
+      }
+      if ((Date.now() - rawLoginAt) >= DOCTOR_SESSION_MAX_MS) {
+        window.OcayurAuth.logout();
+        return true;
+      }
+      return false;
+    };
+
+    if (enforceDoctorSessionTimeout()) return;
+
+    if (isPortalSubpage && window.OcayurAuth.isLoggedIn()) {
+      const rawLoginAt = Number(localStorage.getItem('ocayur_doctor_login_at') || String(Date.now()));
+      const remainingMs = Math.max(0, DOCTOR_SESSION_MAX_MS - (Date.now() - rawLoginAt));
+      setTimeout(() => enforceDoctorSessionTimeout(), remainingMs + 100);
+      setInterval(() => enforceDoctorSessionTimeout(), 30000);
+    }
+
     if (isPortalSubpage && !window.OcayurAuth.isLoggedIn()) {
       fetch(window.getApiPath('session_check.php'), {
         method: 'GET',
@@ -171,6 +197,9 @@
           if (data && data.success && data.logged_in && data.doctor) {
             localStorage.setItem('ocayur_doctor', JSON.stringify(data.doctor));
             localStorage.setItem('panchved_doctor', JSON.stringify(data.doctor));
+            if (!localStorage.getItem('ocayur_doctor_login_at')) {
+              localStorage.setItem('ocayur_doctor_login_at', String(Date.now()));
+            }
             window.OcayurAuth.updateUI();
           } else {
             window.location.replace('../index.html#logout');

@@ -185,19 +185,20 @@ try {
         $doctor['date_of_birth_display'] = '01/01/1990';
     }
 
-    // 4. Save in PHP Session
+    // 4. Save in PHP Session (1-hour doctor session timeout)
     $_SESSION['doctor_id'] = $doctor['id'];
     $_SESSION['doctor_code'] = $doctor['doctorid'] ?? ('DOC' . str_pad($doctor['id'], 6, '0', STR_PAD_LEFT));
     $_SESSION['doctor_profile'] = $doctor;
     $_SESSION['role'] = 'Doctor';
+    $_SESSION['doctor_login_at'] = time();
 
-    // 5. Handle Remember Me (Extended Session + Persistent Auth Cookie)
+    // 5. Handle Remember Me (1-hour max session lifetime for doctors)
     $cookiePath = '/';
     $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
     $salt = 'ocayur_doctor_remember_salt_2026';
 
     if ($rememberMe) {
-        $lifetime = 30 * 24 * 60 * 60; // 30 days
+        $lifetime = 3600; // 1 hour max session for doctors
         $params = session_get_cookie_params();
         setcookie(
             session_name(),
