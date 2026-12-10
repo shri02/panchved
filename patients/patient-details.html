@@ -927,12 +927,19 @@
       .app-header,
       .modal-overlay,
       .modal-close-btn,
+      .rx-close-btn,
       .prescription-actions-row,
       .btn-print-rx,
       .btn-rx-action,
       #rxHistoryBar,
       #rxEmptyState,
       #toast,
+      #pageLoader,
+      #bookAppointmentModal,
+      #rescheduleAppointmentModal,
+      #appointmentSuccessModal,
+      #logoutModalOverlay,
+      #unsavedFormModalOverlay,
       #selectApptModal {
         display: none !important;
         visibility: hidden !important;
@@ -950,6 +957,10 @@
         display: block !important;
         position: static !important;
         inset: auto !important;
+        top: auto !important;
+        left: auto !important;
+        right: auto !important;
+        bottom: auto !important;
         width: 100% !important;
         height: auto !important;
         min-height: 0 !important;
@@ -959,6 +970,7 @@
         box-shadow: none !important;
         border: none !important;
         transform: none !important;
+        opacity: 1 !important;
       }
 
       .prescription-modal-box {
