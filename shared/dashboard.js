@@ -1243,10 +1243,139 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // =========================================================================
+  // 11. Doctor Dashboard Alerts Popup (Upcoming Consultations, Workshops, Unread Messages)
+  // =========================================================================
+  function showDoctorAlertsModal(alertsData) {
+    const consults = Array.isArray(alertsData.upcoming_consultations) ? alertsData.upcoming_consultations : [];
+    const workshops = Array.isArray(alertsData.upcoming_workshops) ? alertsData.upcoming_workshops : [];
+    const unread = alertsData.unread_messages || { total: 0, threads: [] };
+    const unreadTotal = Number(unread.total || 0);
+    const unreadThreads = Array.isArray(unread.threads) ? unread.threads : [];
+
+    if (consults.length === 0 && workshops.length === 0 && unreadTotal === 0) return;
+
+    const existing = document.getElementById('doctorAlertsModalOverlay');
+    if (existing) existing.remove();
+
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const consultHtml = consults.length > 0
+      ? consults.slice(0, 3).map(c => `
+          <div style="padding: 8px 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.84rem;">
+            <div style="font-weight: 600; color: #1e293b;">${esc(c.patient_name)} <span style="color: #64748b; font-weight: 500;">(${esc(c.appointment_id)})</span></div>
+            <div style="color: #475569; font-size: 0.78rem; margin-top: 2px;">${esc(c.date)}${c.time ? ' • ' + esc(c.time) : ''}</div>
+          </div>
+        `).join('')
+      : '<p style="margin: 0; font-size: 0.82rem; color: #64748b;">No upcoming consultations scheduled.</p>';
+
+    const workshopHtml = workshops.length > 0
+      ? workshops.slice(0, 3).map(w => `
+          <div style="padding: 8px 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.84rem;">
+            <div style="font-weight: 600; color: #1e293b;">${esc(w.title)}</div>
+            <div style="color: #475569; font-size: 0.78rem; margin-top: 2px;">${esc(w.date)}${w.time ? ' • ' + esc(w.time) : ''}</div>
+          </div>
+        `).join('')
+      : '<p style="margin: 0; font-size: 0.82rem; color: #64748b;">No upcoming workshops enrolled.</p>';
+
+    const messageHtml = unreadTotal > 0
+      ? unreadThreads.slice(0, 3).map(t => `
+          <div style="padding: 8px 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.84rem; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: 600; color: #1e293b;">${esc(t.sender_name)}</span>
+            <span style="background: #dc2626; color: #ffffff; border-radius: 999px; padding: 2px 8px; font-size: 0.72rem; font-weight: 700;">${t.unread_count} unread</span>
+          </div>
+        `).join('')
+      : '<p style="margin: 0; font-size: 0.82rem; color: #64748b;">All patient messages have been read.</p>';
+
+    const overlay = document.createElement('div');
+    overlay.id = 'doctorAlertsModalOverlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'docAlertsTitle');
+    overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(4px); z-index: 9998; display: flex; align-items: center; justify-content: center; padding: 16px;';
+
+    overlay.innerHTML = `
+      <div style="background: #ffffff; border-radius: 16px; width: 100%; max-width: 540px; max-height: 88vh; overflow-y: auto; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22); border: 1px solid #e2e8f0;">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid #f1f5f9;">
+          <div>
+            <h3 id="docAlertsTitle" style="margin: 0; font-size: 1.08rem; font-weight: 700; color: #1e293b;">Dashboard Summary</h3>
+            <p style="margin: 2px 0 0; font-size: 0.82rem; color: #64748b;">Upcoming schedule and unread messages</p>
+          </div>
+          <button type="button" id="closeDocAlertsBtn" aria-label="Close alerts" style="background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 18px; color: #475569; display: flex; align-items: center; justify-content: center;">&times;</button>
+        </div>
+
+        <div style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-weight: 700; font-size: 0.9rem; color: #0f766e;">Upcoming Consultations (${consults.length})</span>
+              <a href="../appointments/appointments.html" style="font-size: 0.8rem; font-weight: 600; color: #0d9488; text-decoration: none;">View All &rarr;</a>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">${consultHtml}</div>
+          </div>
+
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-weight: 700; font-size: 0.9rem; color: #723f1e;">Upcoming Workshops (${workshops.length})</span>
+              <a href="../courses/courses.html" style="font-size: 0.8rem; font-weight: 600; color: #723f1e; text-decoration: none;">View Workshops &rarr;</a>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">${workshopHtml}</div>
+          </div>
+
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-weight: 700; font-size: 0.9rem; color: #b91c1c;">Unread Messages (${unreadTotal})</span>
+              <a href="../patients/chat.html" style="font-size: 0.8rem; font-weight: 600; color: #dc2626; text-decoration: none;">Open Messages &rarr;</a>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">${messageHtml}</div>
+          </div>
+        </div>
+
+        <div style="padding: 14px 22px; background: #f8fafc; border-top: 1px solid #f1f5f9; display: flex; justify-content: flex-end;">
+          <button type="button" id="ackDocAlertsBtn" style="padding: 9px 20px; border-radius: 8px; border: none; background: #484831; color: #ffffff; font-weight: 600; font-size: 0.88rem; cursor: pointer;">Got it</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    sessionStorage.setItem('ocayur_doc_alerts_shown', '1');
+
+    const closePopup = () => overlay.remove();
+    overlay.querySelector('#closeDocAlertsBtn')?.addEventListener('click', closePopup);
+    overlay.querySelector('#ackDocAlertsBtn')?.addEventListener('click', closePopup);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closePopup();
+    });
+  }
+
+  function fetchDoctorDashboardAlerts() {
+    if (sessionStorage.getItem('ocayur_doc_alerts_shown') === '1') return;
+    const auth = window.OcayurAuth || window.PanchvedAuth;
+    const doc = auth ? (auth.getDoctor() || auth.getUser()) : null;
+    if (!doc) return;
+
+    const params = new URLSearchParams();
+    if (doc.id) params.append('doctor_id', doc.id);
+    if (doc.phone_number || doc.phone) params.append('phone', doc.phone_number || doc.phone);
+    if (doc.email) params.append('email', doc.email);
+
+    fetch(getApiUrl(`dashboard_alerts.php?${params.toString()}`), {
+      method: 'GET',
+      headers: { 'Accept': 'application/json' }
+    })
+      .then(res => (res.ok ? res.json().catch(() => null) : null))
+      .then(data => {
+        if (data && data.success) {
+          showDoctorAlertsModal(data);
+        }
+      })
+      .catch(() => {});
+  }
+
   // Startup initialization
   fetchDoctorProfile();
   if (document.getElementById('consultationTableBody')) {
     fetchDashboardData(1);
+    fetchDoctorDashboardAlerts();
   } else {
     setTimeout(hidePageLoader, 400);
   }
