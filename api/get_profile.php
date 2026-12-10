@@ -76,19 +76,14 @@ if (!$doctor && (!empty($phone) || !empty($email))) {
     mysqli_stmt_close($stmt);
 }
 
-// Fallback for demo or development when opened directly without login
+// Fallback removed: require authenticated session or explicit doctor identifier
 if (!$doctor) {
-    $res = mysqli_query($connection1, "SELECT * FROM `doctors` WHERE `status` = 'Active' ORDER BY `id` ASC LIMIT 1");
-    if ($res && mysqli_num_rows($res) > 0) {
-        $doctor = mysqli_fetch_assoc($res);
-    }
-}
-
-if (!$doctor) {
+    http_response_code(401);
     echo json_encode([
         'success' => false,
-        'message' => 'No doctor profile found.'
-    ]);
+        'unauthorized' => true,
+        'message' => 'Unauthorized: No active doctor session found.'
+    ], JSON_UNESCAPED_UNICODE);
     exit();
 }
 
@@ -103,10 +98,17 @@ if (!empty($dobRaw) && $dobRaw !== '0000-00-00') {
     $doctor['date_of_birth_display'] = '01/01/1990';
 }
 
-// Save to session
-$_SESSION['doctor_id'] = $doctor['id'];
-$_SESSION['doctor_code'] = $doctor['doctorid'];
-$_SESSION['doctor_profile'] = $doctor;
+// Unset password before storing or returning
+if (isset($doctor['password'])) {
+    unset($doctor['password']);
+}
+
+// Save to session only if session already matches or was resolved via authenticated lookup
+if (!empty($_SESSION['doctor_id']) || !empty($_SESSION['user_id'])) {
+    $_SESSION['doctor_id'] = $doctor['id'];
+    $_SESSION['doctor_code'] = $doctor['doctorid'];
+    $_SESSION['doctor_profile'] = $doctor;
+}
 
 echo json_encode([
     'success' => true,

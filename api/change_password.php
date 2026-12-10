@@ -106,15 +106,8 @@ if (!$doctor && !empty($email)) {
 }
 
 if (!$doctor) {
-    // Fallback to active doctor
-    $res = mysqli_query($connection1, "SELECT * FROM `doctors` ORDER BY `id` ASC LIMIT 1");
-    if ($res && mysqli_num_rows($res) > 0) {
-        $doctor = mysqli_fetch_assoc($res);
-    }
-}
-
-if (!$doctor) {
-    echo json_encode(['success' => false, 'message' => 'Doctor profile not found.']);
+    http_response_code(401);
+    echo json_encode(['success' => false, 'unauthorized' => true, 'message' => 'Unauthorized: Doctor session not found.']);
     exit();
 }
 

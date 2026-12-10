@@ -158,8 +158,29 @@
   // Backwards compatibility alias
   window.PanchvedAuth = window.OcayurAuth;
 
-  // Wire up logout handlers globally
+  // Wire up auth guard + logout handlers globally
   document.addEventListener('DOMContentLoaded', () => {
+    const isPortalSubpage = isInSubfolder && !window.location.pathname.includes('terms-and-conditions.html');
+    if (isPortalSubpage && !window.OcayurAuth.isLoggedIn()) {
+      fetch(window.getApiPath('session_check.php'), {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' }
+      })
+        .then(res => (res.ok ? res.json().catch(() => null) : null))
+        .then(data => {
+          if (data && data.success && data.logged_in && data.doctor) {
+            localStorage.setItem('ocayur_doctor', JSON.stringify(data.doctor));
+            localStorage.setItem('panchved_doctor', JSON.stringify(data.doctor));
+            window.OcayurAuth.updateUI();
+          } else {
+            window.location.replace('../index.html#logout');
+          }
+        })
+        .catch(() => {
+          window.location.replace('../index.html#logout');
+        });
+    }
+
     window.OcayurAuth.updateUI();
 
     const logoutBtns = document.querySelectorAll('.logout-btn, #logoutBtn');

@@ -98,12 +98,15 @@ if (empty($doctorId)) {
     mysqli_stmt_close($findStmt);
 }
 
-// If still no doctorId, grab first doctor or insert new
+// Require authenticated doctor ID (never fall back to first doctor in DB)
 if (empty($doctorId)) {
-    $resFirst = mysqli_query($connection1, "SELECT id FROM `doctors` ORDER BY id ASC LIMIT 1");
-    if ($r = mysqli_fetch_assoc($resFirst)) {
-        $doctorId = $r['id'];
-    }
+    http_response_code(401);
+    echo json_encode([
+        'success' => false,
+        'unauthorized' => true,
+        'message' => 'Unauthorized: Doctor session required to update profile.'
+    ], JSON_UNESCAPED_UNICODE);
+    exit();
 }
 
 if (!empty($doctorId)) {

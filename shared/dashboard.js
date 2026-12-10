@@ -727,16 +727,17 @@ document.addEventListener('DOMContentLoaded', () => {
       console.warn('Error reading cached doctor info:', e);
     }
 
-    // 2. Fetch fresh doctor profile from Database API
-    let queryParams = '';
-    if (cachedDoctor) {
-      const params = new URLSearchParams();
-      if (cachedDoctor.id) params.append('doctor_id', cachedDoctor.id);
-      if (cachedDoctor.phone_number || cachedDoctor.phone) params.append('phone', cachedDoctor.phone_number || cachedDoctor.phone);
-      if (cachedDoctor.email) params.append('email', cachedDoctor.email);
-      const q = params.toString();
-      if (q) queryParams = `?${q}`;
+    // 2. Fetch fresh doctor profile from Database API (only when a doctor is logged in)
+    if (!cachedDoctor) {
+      return;
     }
+
+    const params = new URLSearchParams();
+    if (cachedDoctor.id) params.append('doctor_id', cachedDoctor.id);
+    if (cachedDoctor.phone_number || cachedDoctor.phone) params.append('phone', cachedDoctor.phone_number || cachedDoctor.phone);
+    if (cachedDoctor.email) params.append('email', cachedDoctor.email);
+    const q = params.toString();
+    const queryParams = q ? `?${q}` : '';
 
     fetch(getApiUrl(`get_profile.php${queryParams}`), {
       method: 'GET',
@@ -745,10 +746,18 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     })
     .then(async res => {
+      if (res.status === 401) {
+        if (window.OcayurAuth) window.OcayurAuth.logout();
+        return null;
+      }
       if (!res.ok) return null;
       return res.json();
     })
     .then(data => {
+      if (data && data.unauthorized) {
+        if (window.OcayurAuth) window.OcayurAuth.logout();
+        return;
+      }
       if (data && data.success && data.doctor) {
         localStorage.setItem('ocayur_doctor', JSON.stringify(data.doctor)); localStorage.setItem('panchved_doctor', JSON.stringify(data.doctor));
         syncDoctorUI(data.doctor);

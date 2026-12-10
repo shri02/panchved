@@ -50,18 +50,27 @@ $packageNameInput = trim($input['package_name'] ?? '');
 $customNote = trim($input['recommendation_note'] ?? '');
 
 // Doctor info resolution
-$doctorId = intval($input['doctor_id'] ?? $_SESSION['doctor_id'] ?? $_SESSION['user_id'] ?? 1);
+$doctorId = intval($input['doctor_id'] ?? $_SESSION['doctor_id'] ?? $_SESSION['user_id'] ?? 0);
 $doctorName = trim($input['doctor_name'] ?? $_SESSION['doctor_name'] ?? $_SESSION['full_name'] ?? '');
 
+if ($doctorId <= 0) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'unauthorized' => true, 'message' => 'Unauthorized: Doctor session required.']);
+    exit();
+}
+
 if (empty($doctorName)) {
-    // Attempt to lookup doctor from database
-    $docRes = mysqli_query($connection1, "SELECT `id`, `full_name` FROM `doctors` WHERE `status` = 'Active' ORDER BY `id` ASC LIMIT 1");
-    if ($docRes && ($docRow = mysqli_fetch_assoc($docRes))) {
-        $doctorName = $docRow['full_name'];
-        if ($doctorId <= 0) {
-            $doctorId = intval($docRow['id']);
+    $docStmt = mysqli_prepare($connection1, "SELECT `full_name` FROM `doctors` WHERE `id` = ? LIMIT 1");
+    if ($docStmt) {
+        mysqli_stmt_bind_param($docStmt, "i", $doctorId);
+        mysqli_stmt_execute($docStmt);
+        $docRes = mysqli_stmt_get_result($docStmt);
+        if ($docRow = mysqli_fetch_assoc($docRes)) {
+            $doctorName = $docRow['full_name'];
         }
-    } else {
+        mysqli_stmt_close($docStmt);
+    }
+    if (empty($doctorName)) {
         $doctorName = 'Doctor';
     }
 }

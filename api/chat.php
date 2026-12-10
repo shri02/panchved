@@ -155,20 +155,15 @@ if ($doctorId <= 0 && !empty($docEmailParam)) {
     }
 }
 
-// Fallback to primary active doctor in DB if not found
+// Require authenticated doctor session or explicit identifier (never fall back to first doctor in DB)
 if ($doctorId <= 0) {
-    $allowWhere = '';
-    $allowChk = @mysqli_query($connection1, "SHOW COLUMNS FROM doctors LIKE 'allow_consultations'");
-    if ($allowChk && mysqli_num_rows($allowChk) > 0) {
-        $allowWhere = " AND allow_consultations = 1";
-    }
-    $qDoc = mysqli_query($connection1, "SELECT id, full_name, expertise FROM doctors WHERE status = 'Active'" . $allowWhere . " ORDER BY id ASC LIMIT 1");
-    if ($qDoc && $docRow = mysqli_fetch_assoc($qDoc)) {
-        $doctorId = (int)$docRow['id'];
-        $doctorProfile = $docRow;
-    } else {
-        $doctorId = 1;
-    }
+    http_response_code(401);
+    echo json_encode([
+        'success' => false,
+        'unauthorized' => true,
+        'message' => 'Unauthorized: Doctor session required.'
+    ], JSON_UNESCAPED_UNICODE);
+    exit();
 }
 
 // Fetch doctor details

@@ -106,12 +106,15 @@ try {
         }
     }
 
-    // Default fallback to active doctor in DB
+    // Require authenticated doctor session or explicit identifier (never fall back to first doctor in DB)
     if (!$doctor) {
-        $res = mysqli_query($connection1, "SELECT * FROM `doctors` WHERE `status` = 'Active' ORDER BY `id` ASC LIMIT 1");
-        if ($res && mysqli_num_rows($res) > 0) {
-            $doctor = mysqli_fetch_assoc($res);
-        }
+        http_response_code(401);
+        echo json_encode([
+            'success' => false,
+            'unauthorized' => true,
+            'message' => 'Unauthorized: Doctor session required.'
+        ], JSON_UNESCAPED_UNICODE);
+        exit();
     }
 
     $docId = $doctor ? intval($doctor['id']) : 0;
