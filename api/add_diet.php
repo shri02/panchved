@@ -19,6 +19,16 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+set_error_handler(function ($errno, $errstr, $errfile, $errline) {
+    if (!(error_reporting() & $errno)) {
+        return false;
+    }
+    throw new \ErrorException($errstr, 0, $errno, $errfile, $errline);
+});
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+try {
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/activity_logger.php';
 
@@ -30,8 +40,8 @@ $input = is_array($jsonInput) ? $jsonInput : $_POST;
 $patientId = intval($input['patient_id'] ?? ($_POST['patient_id'] ?? 0));
 $notes = trim((string)($input['notes'] ?? ($_POST['notes'] ?? '')));
 
-$doctorId = intval($_SESSION['user_id'] ?? $_SESSION['doctor_id'] ?? 0);
-$doctorName = trim((string)($_SESSION['full_name'] ?? $_SESSION['doctor_name'] ?? $_SESSION['user_name'] ?? 'Doctor'));
+$doctorId = intval($_SESSION['doctor_id'] ?? $_SESSION['user_id'] ?? ($input['doctor_id'] ?? ($_POST['doctor_id'] ?? 0)));
+$doctorName = trim((string)($_SESSION['doctor_profile']['full_name'] ?? $_SESSION['full_name'] ?? $_SESSION['doctor_name'] ?? $_SESSION['user_name'] ?? ($input['doctor_name'] ?? ($_POST['doctor_name'] ?? 'Doctor'))));
 
 $uploadedPdfFileName = null;
 $originalFileName = null;
@@ -200,30 +210,33 @@ if (is_dir($patientPortalJsonDir)) {
     @file_put_contents($patientPortalJsonDir . '/diets_data.json', json_encode($allDiets, JSON_PRETTY_PRINT));
 }
 
-$actor = getCurrentActor('Doctor');
-$docId = $actor['user_id'] ?: ($doctorId ?: null);
-$docName = $actor['user_name'] ?: ($doctorName ?: 'Doctor');
+try {
+    $actor = getCurrentActor();
+    $docId = $actor['id'] ?: ($doctorId ?: null);
+    $docName = ($actor['name'] && $actor['name'] !== 'System') ? $actor['name'] : ($doctorName ?: 'Doctor');
 
-recordActivity(
-    $connection1,
-    'Diet',
-    'diet.assigned',
-    "Dr. {$docName} assigned diet plan to {$patientName}" . (!empty($originalFileName) ? " (File: {$originalFileName})" : ""),
-    'Diet',
-    $patientId,
-    $patientName,
-    [
-        'patient_id' => $patientId,
-        'patient_name' => $patientName,
-        'doctor_id' => $docId,
-        'doctor_name' => $docName,
-        'has_pdf' => !empty($uploadedPdfFileName),
-        'file_name' => $originalFileName
-    ],
-    'Doctor',
-    $docId,
-    $docName
-);
+    recordActivity($connection1, [
+        'actor_type'  => 'Doctor',
+        'actor_id'    => $docId,
+        'actor_name'  => $docName,
+        'module'      => 'Diet',
+        'action'      => 'diet.assigned',
+        'entity_type' => 'Diet',
+        'entity_id'   => (string)$patientId,
+        'entity_name' => $patientName,
+        'description' => "Dr. {$docName} assigned diet plan to {$patientName}" . (!empty($originalFileName) ? " (File: {$originalFileName})" : ""),
+        'metadata'    => [
+            'patient_id'   => $patientId,
+            'patient_name' => $patientName,
+            'doctor_id'    => $docId,
+            'doctor_name'  => $docName,
+            'has_pdf'      => !empty($uploadedPdfFileName),
+            'file_name'    => $originalFileName
+        ]
+    ]);
+} catch (Throwable $logEx) {
+    error_log("Diet activity logging notice: " . $logEx->getMessage());
+}
 
 echo json_encode([
     'success' => true,
@@ -238,5 +251,32 @@ echo json_encode([
         'file_size' => $fileSizeBytes,
         'created_at' => $now
     ]
-]);
+], JSON_UNESCAPED_UNICODE);
+} catch (mysqli_sql_exception $e) {
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(500);
+    }
+    echo json_encode([
+        'success' => false,
+        'message' => 'Database error: ' . $e->getMessage(),
+        'error_type' => 'mysqli_sql_exception',
+        'error_code' => $e->getCode(),
+        'sqlstate' => method_exists($e, 'getSqlState') ? $e->getSqlState() : null,
+        'error_details' => $e->getMessage()
+    ], JSON_UNESCAPED_UNICODE);
+} catch (Throwable $e) {
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(500);
+    }
+    echo json_encode([
+        'success' => false,
+        'message' => 'Server error: ' . $e->getMessage(),
+        'error_type' => get_class($e),
+        'error_code' => $e->getCode(),
+        'sqlstate' => null,
+        'error_details' => $e->getMessage()
+    ], JSON_UNESCAPED_UNICODE);
+}
 ?>

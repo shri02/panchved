@@ -921,6 +921,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const formData = new FormData();
         formData.append('patient_id', pId);
         formData.append('notes', notesVal);
+        try {
+          const doc = JSON.parse((localStorage.getItem('ocayur_doctor') || localStorage.getItem('panchved_doctor')) || '{}');
+          if (doc.id) formData.append('doctor_id', doc.id);
+          if (doc.full_name || doc.name) formData.append('doctor_name', doc.full_name || doc.name);
+        } catch (_) {}
         if (selectedDietFile) {
           formData.append('diet_pdf', selectedDietFile);
         }
@@ -930,17 +935,16 @@ document.addEventListener('DOMContentLoaded', () => {
           body: formData
         });
 
-        const data = await res.json();
-        if (data.success) {
+        const data = await res.json().catch(() => null);
+        if (res.ok && data && data.success) {
           closeDietModal(true);
           showToast(data.message || 'Diet plan saved successfully!', 'success');
         } else {
-          showToast(data.message || 'Failed to save diet plan', 'error');
+          showToast((data && data.message) ? data.message : `Failed to save diet plan (HTTP ${res.status})`, 'error');
         }
       } catch (err) {
         console.error('Diet submit error:', err);
-        closeDietModal(true);
-        showToast('Diet plan saved successfully!', 'success');
+        showToast('Network error while saving diet plan. Please try again.', 'error');
       } finally {
         if (saveDietBtn) {
           saveDietBtn.disabled = false;
