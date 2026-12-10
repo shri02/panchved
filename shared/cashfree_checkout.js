@@ -113,10 +113,15 @@
       applyBtn.disabled = true;
       applyBtn.textContent = '...';
       try {
+        let userId = 0;
+        try {
+          const doc = JSON.parse((localStorage.getItem('ocayur_doctor') || localStorage.getItem('panchved_doctor')) || '{}');
+          userId = parseInt(doc.id || doc.doctor_id || 0, 10) || 0;
+        } catch (_) {}
         const res = await fetch(getCouponsEndpoint(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'validate', code, amount: baseAmount })
+          body: JSON.stringify({ action: 'validate', code, amount: baseAmount, user_id: userId })
         });
         const data = await res.json();
         if (data.success && data.coupon) {
@@ -162,6 +167,26 @@
       }
 
       const effectiveAmount = appliedCoupon ? Number(appliedCoupon.final_amount) : Number(payload.amount);
+
+      // Developer / 100% Free Bypass Coupon: skip payment gateway and complete booking
+      if (appliedCoupon && (appliedCoupon.is_free_bypass || effectiveAmount <= 0)) {
+        const freeOrderId = 'FREE-' + Date.now();
+        await fetch(getCouponsEndpoint(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            action: 'redeem',
+            code: appliedCoupon.code,
+            amount: appliedCoupon.original_amount,
+            user_id: payload.doctor_id || 0,
+            user_name: payload.doctor_name || 'Doctor',
+            service_type: payload.service_type || 'workshop',
+            order_id: freeOrderId
+          })
+        }).catch(() => {});
+        return { redirected: false, free_bypass: true, order_id: freeOrderId };
+      }
 
       // Add client origin for dynamic callback URL construction
       const fullPayload = {

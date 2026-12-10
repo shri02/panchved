@@ -28,6 +28,7 @@ mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 try {
     require_once __DIR__ . '/database.php';
+    require_once __DIR__ . '/activity_logger.php';
 
     if (!isset($connection1) || !($connection1 instanceof mysqli)) {
         http_response_code(500);
@@ -103,40 +104,66 @@ try {
         exit();
     }
 
+    // Per-user usage limit check (e.g., 1 = once per user)
+    $userId = intval($input['user_id'] ?? $_SESSION['doctor_id'] ?? 0);
+    $perUserLimit = isset($coupon['per_user_limit']) && $coupon['per_user_limit'] !== null ? (int)$coupon['per_user_limit'] : null;
+    if ($perUserLimit !== null && $perUserLimit > 0 && $userId > 0) {
+        $uCheck = mysqli_query($connection1, "SHOW TABLES LIKE 'coupon_usages'");
+        if ($uCheck && mysqli_num_rows($uCheck) > 0) {
+            $puStmt = mysqli_prepare($connection1, "SELECT COUNT(*) AS cnt FROM `coupon_usages` WHERE `coupon_id` = ? AND `user_type` = 'Doctor' AND `user_id` = ?");
+            $cId = (int)$coupon['id'];
+            mysqli_stmt_bind_param($puStmt, "ii", $cId, $userId);
+            mysqli_stmt_execute($puStmt);
+            $puRow = mysqli_fetch_assoc(mysqli_stmt_get_result($puStmt));
+            mysqli_stmt_close($puStmt);
+            if ($puRow && (int)$puRow['cnt'] >= $perUserLimit) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => "You have already used this coupon (limit: {$perUserLimit} per user)."]);
+                exit();
+            }
+        }
+    }
+
+    $isFreeBypass = !empty($coupon['is_free_bypass']);
     $minAmt = (float)$coupon['min_amount'];
-    if ($amount < $minAmt) {
+    if (!$isFreeBypass && $amount < $minAmt) {
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'Minimum order amount of ₹' . number_format($minAmt, 2) . ' required for this coupon.']);
         exit();
     }
 
     $discount = 0.0;
-    if ($coupon['discount_type'] === 'percent') {
-        $discount = round(($amount * (float)$coupon['discount_value']) / 100, 2);
-        if ($coupon['max_discount'] !== null && (float)$coupon['max_discount'] > 0) {
-            $discount = min($discount, (float)$coupon['max_discount']);
-        }
+    if ($isFreeBypass) {
+        $discount = $amount;
+        $finalAmount = 0.0;
     } else {
-        $fixedVal = (float)$coupon['discount_value'];
-        if ($fixedVal > $amount) {
+        if ($coupon['discount_type'] === 'percent') {
+            $discount = round(($amount * (float)$coupon['discount_value']) / 100, 2);
+            if ($coupon['max_discount'] !== null && (float)$coupon['max_discount'] > 0) {
+                $discount = min($discount, (float)$coupon['max_discount']);
+            }
+        } else {
+            $fixedVal = (float)$coupon['discount_value'];
+            if ($fixedVal > $amount) {
+                http_response_code(400);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'This coupon amount (₹' . number_format($fixedVal, 2) . ') is larger than the product price (₹' . number_format($amount, 2) . ') and cannot be used.'
+                ]);
+                exit();
+            }
+            $discount = $fixedVal;
+        }
+
+        $finalAmount = round($amount - $discount, 2);
+        if ($finalAmount < 1) {
             http_response_code(400);
             echo json_encode([
                 'success' => false,
-                'message' => 'This coupon amount (₹' . number_format($fixedVal, 2) . ') is larger than the product price (₹' . number_format($amount, 2) . ') and cannot be used.'
+                'message' => 'Final payable amount after coupon discount must be at least ₹1.00.'
             ]);
             exit();
         }
-        $discount = $fixedVal;
-    }
-
-    $finalAmount = round($amount - $discount, 2);
-    if ($finalAmount < 1) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Final payable amount after coupon discount must be at least ₹1.00.'
-        ]);
-        exit();
     }
 
     if ($action === 'redeem') {
@@ -159,6 +186,28 @@ try {
         mysqli_stmt_bind_param($updStmt, "i", $cId);
         mysqli_stmt_execute($updStmt);
         mysqli_stmt_close($updStmt);
+
+        try {
+            recordActivity($connection1, [
+                'actor_type' => 'Doctor',
+                'actor_id' => $userId,
+                'actor_name' => $userName ?: 'Doctor',
+                'module' => 'Billing',
+                'action' => 'coupon.used',
+                'entity_type' => 'Coupon',
+                'entity_id' => (string)$cId,
+                'entity_name' => $code,
+                'description' => "{$userName} used coupon {$code} on {$serviceType} (saved ₹" . number_format($discount, 2) . ")",
+                'metadata' => [
+                    'service_type' => $serviceType,
+                    'order_id' => $orderId,
+                    'original_amount' => $amount,
+                    'discount_amount' => $discount,
+                    'final_amount' => $finalAmount,
+                    'is_free_bypass' => $isFreeBypass
+                ]
+            ]);
+        } catch (Throwable $logEx) {}
     }
 
     echo json_encode([
@@ -172,7 +221,8 @@ try {
             'discount_value' => (float)$coupon['discount_value'],
             'original_amount' => $amount,
             'discount_amount' => $discount,
-            'final_amount' => $finalAmount
+            'final_amount' => $finalAmount,
+            'is_free_bypass' => $isFreeBypass
         ]
     ], JSON_UNESCAPED_UNICODE);
 } catch (mysqli_sql_exception $e) {

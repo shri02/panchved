@@ -461,7 +461,7 @@
                   <p class="card-subtitle-hint">Choose from suggestions or add multiple diagnoses with duration &amp; status</p>
                 </div>
               </div>
-              <button type="button" class="btn-add-item-pill" id="btnAddDiagnosis">+ Add Diagnosis</button>
+              <button type="button" class="btn-add-custom-chip" id="btnAddDiagnosis">+ Add Diagnosis</button>
             </div>
 
             <div id="diagnosisList" style="display: flex; flex-direction: column; gap: 12px;">
@@ -1369,8 +1369,8 @@
             <label class="field-label">Duration / Since</label>
             <input type="text" class="form-input-control diag-dur-input" list="durationSuggestions" placeholder="e.g. 3 months" value="${escapeHtml(durVal)}">
           </div>
-          <div class="form-field-group" style="display: flex; gap: 8px; align-items: flex-end;">
-            <div style="flex: 1;">
+          <div class="form-field-group" style="display: flex; flex-direction: row; gap: 8px; align-items: flex-end;">
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
               <label class="field-label">Diagnosis Status</label>
               <input type="text" class="form-input-control diag-type-input" list="diagnosisTypeSuggestions" placeholder="e.g. Provisional / Confirmed" value="${escapeHtml(typeVal || 'Provisional')}">
             </div>
