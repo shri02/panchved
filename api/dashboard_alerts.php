@@ -120,7 +120,7 @@ try {
     // 2. Upcoming Workshops (enrolled)
     $upcomingWorkshops = [];
     if ($tableExists('workshops') && $tableExists('workshop_bookings')) {
-        $wSql = "SELECT w.id, w.title, w.date, w.time_slot, w.speaker_name
+        $wSql = "SELECT w.id, w.title, w.date, w.time, COALESCE(NULLIF(w.speaker, ''), w.instructor, '') AS speaker_name
                  FROM workshop_bookings b
                  INNER JOIN workshops w ON (w.id = b.workshop_id OR w.workshop_id = b.workshop_id)
                  WHERE b.payment_status = 'Success'
@@ -142,7 +142,7 @@ try {
                 'id' => (int)$row['id'],
                 'title' => $row['title'] ?: 'Workshop',
                 'date' => $row['date'],
-                'time' => $row['time_slot'] ?: '',
+                'time' => $row['time'] ?: '',
                 'speaker' => $row['speaker_name'] ?: ''
             ];
         }
