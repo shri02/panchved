@@ -42,6 +42,113 @@
     });
   }
 
+  function getCouponsEndpoint() {
+    const pathname = window.location.pathname || '';
+    if (pathname.includes('/courses/') || pathname.includes('/dashboard/')) {
+      return '../api/coupons.php';
+    }
+    return 'api/coupons.php';
+  }
+
+  let appliedCoupon = null;
+
+  function initCouponWidget() {
+    const totalEl = document.getElementById('summaryTotalAmount') || document.getElementById('coursesSummaryTotal');
+    if (!totalEl || document.getElementById('ocayurCouponBox')) return;
+    const summaryContainer = totalEl.closest('.checkout-card, .checkout-summary-card, .order-summary-card') || totalEl.parentElement?.parentElement;
+    if (!summaryContainer) return;
+
+    const parseAmount = (txt) => {
+      const n = parseFloat(String(txt || '').replace(/[^0-9.]/g, ''));
+      return Number.isFinite(n) ? n : 0;
+    };
+
+    const box = document.createElement('div');
+    box.id = 'ocayurCouponBox';
+    box.style.cssText = 'margin: 12px 0; padding: 12px; background: #faf6ee; border: 1px dashed #d6cbb8; border-radius: 10px;';
+    box.innerHTML = `
+      <div style="font-size: 0.8rem; font-weight: 700; color: #5c3a1e; margin-bottom: 6px;">Have a Coupon Code?</div>
+      <div style="display: flex; gap: 8px;">
+        <input type="text" id="ocayurCouponInput" placeholder="Enter coupon code" style="flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.84rem; text-transform: uppercase;" />
+        <button type="button" id="ocayurApplyCouponBtn" style="padding: 8px 14px; border-radius: 7px; border: none; background: #484831; color: #fff; font-weight: 600; font-size: 0.82rem; cursor: pointer;">Apply</button>
+      </div>
+      <div id="ocayurCouponMsg" style="font-size: 0.78rem; margin-top: 6px; display: none;"></div>
+    `;
+
+    const totalRow = totalEl.closest('.summary-total-row, .checkout-total-row') || totalEl.parentElement;
+    if (totalRow && totalRow.parentElement) {
+      totalRow.parentElement.insertBefore(box, totalRow);
+    } else {
+      summaryContainer.appendChild(box);
+    }
+
+    const input = box.querySelector('#ocayurCouponInput');
+    const applyBtn = box.querySelector('#ocayurApplyCouponBtn');
+    const msgEl = box.querySelector('#ocayurCouponMsg');
+
+    const resetCoupon = () => {
+      if (appliedCoupon) {
+        totalEl.textContent = `₹${appliedCoupon.original_amount.toFixed(2)}`;
+      }
+      appliedCoupon = null;
+      if (input) input.disabled = false;
+      if (applyBtn) applyBtn.textContent = 'Apply';
+      if (msgEl) msgEl.style.display = 'none';
+    };
+
+    applyBtn.addEventListener('click', async () => {
+      if (appliedCoupon) {
+        input.value = '';
+        resetCoupon();
+        return;
+      }
+      const code = (input.value || '').trim().toUpperCase();
+      const baseAmount = parseAmount(totalEl.textContent);
+      if (!code) {
+        msgEl.textContent = 'Please enter a coupon code.';
+        msgEl.style.color = '#dc2626';
+        msgEl.style.display = 'block';
+        return;
+      }
+      applyBtn.disabled = true;
+      applyBtn.textContent = '...';
+      try {
+        const res = await fetch(getCouponsEndpoint(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'validate', code, amount: baseAmount })
+        });
+        const data = await res.json();
+        if (data.success && data.coupon) {
+          appliedCoupon = data.coupon;
+          totalEl.textContent = `₹${Number(data.coupon.final_amount).toFixed(2)}`;
+          input.disabled = true;
+          applyBtn.textContent = 'Remove';
+          msgEl.textContent = `${data.message} (Discount: -₹${Number(data.coupon.discount_amount).toFixed(2)})`;
+          msgEl.style.color = '#15803d';
+          msgEl.style.display = 'block';
+        } else {
+          msgEl.textContent = data.message || 'Invalid coupon code.';
+          msgEl.style.color = '#dc2626';
+          msgEl.style.display = 'block';
+        }
+      } catch (e) {
+        msgEl.textContent = 'Unable to validate coupon right now.';
+        msgEl.style.color = '#dc2626';
+        msgEl.style.display = 'block';
+      } finally {
+        applyBtn.disabled = false;
+        if (!appliedCoupon) applyBtn.textContent = 'Apply';
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initCouponWidget);
+  } else {
+    initCouponWidget();
+  }
+
   const CashfreeCheckout = {
     /**
      * Process checkout with Cashfree Payment Gateway
@@ -54,9 +161,14 @@
         throw new Error('Payment amount and details are required.');
       }
 
+      const effectiveAmount = appliedCoupon ? Number(appliedCoupon.final_amount) : Number(payload.amount);
+
       // Add client origin for dynamic callback URL construction
       const fullPayload = {
         ...payload,
+        amount: effectiveAmount > 0 ? effectiveAmount : 1,
+        coupon_code: appliedCoupon ? appliedCoupon.code : undefined,
+        discount_amount: appliedCoupon ? appliedCoupon.discount_amount : undefined,
         client_origin: window.location.origin
       };
 
@@ -83,6 +195,23 @@
       const { payment_session_id, order_id, cf_environment } = data;
       if (!payment_session_id) {
         throw new Error('Invalid payment session received from server.');
+      }
+
+      if (appliedCoupon) {
+        fetch(getCouponsEndpoint(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            action: 'redeem',
+            code: appliedCoupon.code,
+            amount: appliedCoupon.original_amount,
+            user_id: payload.doctor_id || 0,
+            user_name: payload.doctor_name || 'Doctor',
+            service_type: payload.service_type || 'workshop',
+            order_id: order_id || ''
+          })
+        }).catch(() => {});
       }
 
       // Load SDK

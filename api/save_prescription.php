@@ -67,6 +67,36 @@ try {
     $diagnosis = trim($input['diagnosis_name'] ?? $input['diagnosis'] ?? '');
     $diagnosisDuration = trim($input['diagnosis_duration'] ?? $input['duration'] ?? '');
     $diagnosisType = trim($input['diagnosis_type'] ?? 'Provisional');
+    $rawDiagnoses = is_array($input['diagnoses'] ?? null) ? $input['diagnoses'] : [];
+    $cleanDiagnoses = [];
+    foreach ($rawDiagnoses as $dItem) {
+        if (!is_array($dItem)) continue;
+        $dName = trim((string)($dItem['diagnosis'] ?? $dItem['name'] ?? ''));
+        if ($dName !== '') {
+            $cleanDiagnoses[] = [
+                'diagnosis' => $dName,
+                'duration' => trim((string)($dItem['duration'] ?? '')),
+                'type' => trim((string)($dItem['type'] ?? 'Provisional')) ?: 'Provisional'
+            ];
+        }
+    }
+    if (empty($cleanDiagnoses) && $diagnosis !== '') {
+        $cleanDiagnoses[] = [
+            'diagnosis' => $diagnosis,
+            'duration' => $diagnosisDuration,
+            'type' => $diagnosisType
+        ];
+    }
+    if (!empty($cleanDiagnoses)) {
+        $diagnosis = implode('; ', array_map(fn($d) => $d['diagnosis'], $cleanDiagnoses));
+        if ($diagnosisDuration === '') {
+            $diagnosisDuration = $cleanDiagnoses[0]['duration'];
+        }
+        if ($diagnosisType === '') {
+            $diagnosisType = $cleanDiagnoses[0]['type'];
+        }
+    }
+    $prakurtiAnalysis = trim((string)($input['prakurti_analysis'] ?? ''));
     $symptoms = $input['symptoms'] ?? [];
     $medications = $input['medications'] ?? [];
     $examinationFindings = trim($input['examination_findings'] ?? '');
@@ -210,9 +240,11 @@ try {
         'symptoms' => $symptoms,
         'exam_findings_tags' => $examFindingsTags,
         'examination_findings' => $examinationFindings,
+        'prakurti_analysis' => $prakurtiAnalysis,
         'diagnosis' => $diagnosis,
         'diagnosis_duration' => $diagnosisDuration,
         'diagnosis_type' => $diagnosisType,
+        'diagnoses' => $cleanDiagnoses,
         'medications' => $medications,
         'investigations' => $investigations,
         'lab_results' => $labResults,
@@ -312,6 +344,8 @@ try {
         ['col' => 'vitals', 'type' => 's', 'val' => json_encode($vitals, JSON_UNESCAPED_UNICODE)],
         ['col' => 'clinical_history', 'type' => 's', 'val' => json_encode($clinicalHistory, JSON_UNESCAPED_UNICODE)],
         ['col' => 'diagnosis_type', 'type' => 's', 'val' => $diagnosisType],
+        ['col' => 'diagnoses', 'type' => 's', 'val' => json_encode($cleanDiagnoses, JSON_UNESCAPED_UNICODE)],
+        ['col' => 'prakurti_analysis', 'type' => 's', 'val' => $prakurtiAnalysis],
         ['col' => 'exam_findings_tags', 'type' => 's', 'val' => json_encode($examFindingsTags, JSON_UNESCAPED_UNICODE)],
         ['col' => 'investigations', 'type' => 's', 'val' => json_encode($investigations, JSON_UNESCAPED_UNICODE)],
         ['col' => 'lab_results', 'type' => 's', 'val' => json_encode($labResults, JSON_UNESCAPED_UNICODE)],

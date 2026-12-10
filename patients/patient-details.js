@@ -947,8 +947,26 @@ document.addEventListener('DOMContentLoaded', () => {
           if (rxMedicalHistory) rxMedicalHistory.textContent = rx.medical_history || 'None recorded';
           if (rxSymptoms) rxSymptoms.textContent = formatClinicalSymptoms(rx.symptoms);
           if (rxDiagnosis) {
-            const diagTypeStr = rx.diagnosis_type ? ` [${rx.diagnosis_type}]` : '';
-            rxDiagnosis.textContent = (rx.diagnosis ? rx.diagnosis + (rx.diagnosis_duration ? ' (Duration : ' + rx.diagnosis_duration + ')' : '') : '--') + diagTypeStr;
+            if (Array.isArray(rx.diagnoses) && rx.diagnoses.length > 0) {
+              rxDiagnosis.textContent = rx.diagnoses.map(d => {
+                const dur = d.duration ? ` (Duration : ${d.duration})` : '';
+                const typ = d.type ? ` [${d.type}]` : '';
+                return (d.diagnosis || '') + dur + typ;
+              }).filter(Boolean).join(' | ');
+            } else {
+              const diagTypeStr = rx.diagnosis_type ? ` [${rx.diagnosis_type}]` : '';
+              rxDiagnosis.textContent = (rx.diagnosis ? rx.diagnosis + (rx.diagnosis_duration ? ' (Duration : ' + rx.diagnosis_duration + ')' : '') : '--') + diagTypeStr;
+            }
+          }
+          const rxPrakurtiRow = document.getElementById('rxPrakurtiRow');
+          const rxPrakurti = document.getElementById('rxPrakurti');
+          if (rxPrakurtiRow && rxPrakurti) {
+            if (rx.prakurti_analysis) {
+              rxPrakurti.textContent = rx.prakurti_analysis;
+              rxPrakurtiRow.style.display = '';
+            } else {
+              rxPrakurtiRow.style.display = 'none';
+            }
           }
           if (rxExamFindings) rxExamFindings.textContent = rx.examination_findings || 'None recorded';
           if (rxDoctorNotes) rxDoctorNotes.textContent = rx.notes || '--';

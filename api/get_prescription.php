@@ -66,16 +66,20 @@ try {
         }
     }
 
-    // 1. Fetch Patient Info from `patients` table to ensure 100% dynamic patient data
+    // 1. Fetch Patient Info, Prakurti, Height/Weight, and Latest Health Metrics
     $patientInfo = [
         'id' => $patientId,
         'full_name' => 'Patient',
         'gender' => '--',
-        'age' => '--'
+        'age' => '--',
+        'height' => '',
+        'weight' => '',
+        'prakurti_analysis' => '',
+        'latest_health_metrics' => null
     ];
 
     if ($patientId > 0) {
-        $pStmt = mysqli_prepare($connection1, "SELECT `id`, `full_name`, `gender`, `age`, `dob` FROM `patients` WHERE `id` = ? LIMIT 1");
+        $pStmt = mysqli_prepare($connection1, "SELECT * FROM `patients` WHERE `id` = ? LIMIT 1");
         if ($pStmt) {
             mysqli_stmt_bind_param($pStmt, "i", $patientId);
             mysqli_stmt_execute($pStmt);
@@ -91,8 +95,64 @@ try {
                     $pAge = $today->diff($bDate)->y;
                 }
                 $patientInfo['age'] = $pAge > 0 ? $pAge : '--';
+
+                $rawH = preg_replace('/[^\d.]/', '', (string)($pRow['height'] ?? ''));
+                $rawW = preg_replace('/[^\d.]/', '', (string)($pRow['weight'] ?? ''));
+                $patientInfo['height'] = $rawH;
+                $patientInfo['weight'] = $rawW;
+
+                $prakParts = [];
+                if (!empty($pRow['patient_profile']) && stripos($pRow['patient_profile'], 'Prakruti') !== false) {
+                    $prakParts[] = $pRow['patient_profile'];
+                } elseif (!empty($pRow['patient_profile'])) {
+                    $prakParts[] = $pRow['patient_profile'];
+                }
+                $traitLabels = [
+                    'appetite' => 'Appetite',
+                    'sleep_type' => 'Sleep',
+                    'skin_type' => 'Skin',
+                    'hair_type' => 'Hair',
+                    'bowel_movement' => 'Bowel',
+                    'stress_response' => 'Stress',
+                    'body_temperature' => 'Body Temp',
+                    'physical_activity' => 'Activity'
+                ];
+                $traits = [];
+                foreach ($traitLabels as $col => $lbl) {
+                    if (!empty($pRow[$col])) {
+                        $traits[] = "{$lbl}: {$pRow[$col]}";
+                    }
+                }
+                if (!empty($traits)) {
+                    $prakParts[] = implode(', ', $traits);
+                }
+                $patientInfo['prakurti_analysis'] = implode(' | ', $prakParts);
             }
             mysqli_stmt_close($pStmt);
+        }
+
+        // Latest Health Metrics from `health_metrics` table
+        $chkHm = @mysqli_query($connection1, "SHOW TABLES LIKE 'health_metrics'");
+        if ($chkHm && mysqli_num_rows($chkHm) > 0) {
+            $hmStmt = mysqli_prepare($connection1, "SELECT `weight`, `abdomen`, `bp`, `sugar`, `recorded_date` FROM `health_metrics` WHERE `patient_id` = ? ORDER BY `recorded_date` DESC, `id` DESC LIMIT 1");
+            if ($hmStmt) {
+                mysqli_stmt_bind_param($hmStmt, "i", $patientId);
+                mysqli_stmt_execute($hmStmt);
+                $hmRes = mysqli_stmt_get_result($hmStmt);
+                if ($hmRow = mysqli_fetch_assoc($hmRes)) {
+                    $patientInfo['latest_health_metrics'] = [
+                        'weight' => $hmRow['weight'] !== null ? (string)$hmRow['weight'] : '',
+                        'abdomen' => $hmRow['abdomen'] !== null ? (string)$hmRow['abdomen'] : '',
+                        'bp' => (string)($hmRow['bp'] ?? ''),
+                        'sugar' => $hmRow['sugar'] !== null ? (string)$hmRow['sugar'] : '',
+                        'recorded_date' => (string)($hmRow['recorded_date'] ?? '')
+                    ];
+                    if (!empty($hmRow['weight'])) {
+                        $patientInfo['weight'] = preg_replace('/[^\d.]/', '', (string)$hmRow['weight']);
+                    }
+                }
+                mysqli_stmt_close($hmStmt);
+            }
         }
     }
 
@@ -342,9 +402,11 @@ try {
         'symptoms' => $symptomsData,
         'exam_findings_tags' => $decodeJsonField($rxRecord['exam_findings_tags'] ?? null, $apptJsonFallback['exam_findings_tags'] ?? []),
         'examination_findings' => $rxRecord['examination_findings'] ?? ($apptJsonFallback['examination_findings'] ?? 'None recorded'),
+        'prakurti_analysis' => $rxRecord['prakurti_analysis'] ?? ($apptJsonFallback['prakurti_analysis'] ?? $patientInfo['prakurti_analysis']),
         'diagnosis' => $rxRecord['diagnosis'] ?? ($apptJsonFallback['diagnosis'] ?? 'General Consultation'),
         'diagnosis_duration' => $rxRecord['diagnosis_duration'] ?? ($apptJsonFallback['diagnosis_duration'] ?? ''),
         'diagnosis_type' => $rxRecord['diagnosis_type'] ?? ($apptJsonFallback['diagnosis_type'] ?? ''),
+        'diagnoses' => $decodeJsonField($rxRecord['diagnoses'] ?? null, $apptJsonFallback['diagnoses'] ?? null),
         'medications' => $medications,
         'investigations' => $decodeJsonField($rxRecord['investigations'] ?? null, $apptJsonFallback['investigations'] ?? []),
         'lab_results' => $decodeJsonField($rxRecord['lab_results'] ?? null, $apptJsonFallback['lab_results'] ?? []),

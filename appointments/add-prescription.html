@@ -241,6 +241,8 @@
               </button>
             </div>
 
+            <div id="patientHealthMetricsStrip" style="display: none; margin-bottom: 12px; padding: 10px 14px; background: #faf6ee; border: 1px solid #e7e0d3; border-radius: 10px; font-size: 0.84rem; color: #334155;"></div>
+
             <div class="vitals-grid">
               <div class="form-field-group">
                 <label class="field-label" for="vitalBP">Blood Pressure (BP)</label>
@@ -408,7 +410,7 @@
           </section>
 
           <!-- ============================================================
-               SECTION 4: EXAMINATION FINDINGS (Preset Chips + Custom)
+               SECTION 4: PHYSICAL EXAMINATIONS & PRAKURTI ANALYSIS
                ============================================================ -->
           <section class="prescription-form-card" aria-labelledby="headingFindings">
             <div class="card-header-row">
@@ -420,25 +422,30 @@
                   </svg>
                 </span>
                 <div>
-                  <h2 class="card-title" id="headingFindings">Examination Findings</h2>
-                  <p class="card-subtitle-hint">Select systemic / Ayurvedic exam findings or type custom notes</p>
+                  <h2 class="card-title" id="headingFindings">Physical Examinations</h2>
+                  <p class="card-subtitle-hint">Prakurti analysis (auto-populated from patient), systemic exam findings &amp; notes</p>
                 </div>
               </div>
+            </div>
+
+            <div class="form-field-group" style="margin-bottom: 14px;">
+              <label class="field-label" for="prakurtiAnalysis">Prakurti Analysis</label>
+              <textarea class="form-textarea-control" id="prakurtiAnalysis" placeholder="Auto-populated from patient's Prakruti assessment (or enter manually)..." rows="2"></textarea>
             </div>
 
             <div class="chip-section-block" data-chip-group="exam_findings">
               <div class="chip-cloud" id="chips-exam_findings"></div>
               <div class="custom-chip-adder" style="margin-bottom: 12px;">
-                <input type="text" class="custom-chip-input" id="input-exam_findings" placeholder="Add custom finding...">
+                <input type="text" class="custom-chip-input" id="input-exam_findings" placeholder="Add custom physical examination...">
                 <button type="button" class="btn-add-custom-chip" data-add-chip="exam_findings">+ Add</button>
               </div>
             </div>
 
-            <textarea class="form-textarea-control" id="examinationFindings" placeholder="Enter detailed examination findings..." rows="3"></textarea>
+            <textarea class="form-textarea-control" id="examinationFindings" placeholder="Enter detailed physical examination notes..." rows="3"></textarea>
           </section>
 
           <!-- ============================================================
-               SECTION 5: DIAGNOSIS
+               SECTION 5: DIAGNOSIS (Multiple Rows Supported)
                ============================================================ -->
           <section class="prescription-form-card" aria-labelledby="headingDiagnosis">
             <div class="card-header-row">
@@ -451,25 +458,28 @@
                 </span>
                 <div>
                   <h2 class="card-title" id="headingDiagnosis">Diagnosis</h2>
-                  <p class="card-subtitle-hint">Choose from suggestions or type any diagnosis &amp; duration</p>
+                  <p class="card-subtitle-hint">Choose from suggestions or add multiple diagnoses with duration &amp; status</p>
                 </div>
               </div>
+              <button type="button" class="btn-add-item-pill" id="btnAddDiagnosis">+ Add Diagnosis</button>
             </div>
 
-            <div class="form-grid-3col">
-              <div class="form-field-group">
-                <label class="field-label" for="diagnosisName">Diagnosis Name <span class="required-star" aria-hidden="true">*</span></label>
-                <input type="text" class="form-input-control" id="diagnosisName" list="diagnosisSuggestions" placeholder="Select or type diagnosis" required>
-              </div>
+            <div id="diagnosisList" style="display: flex; flex-direction: column; gap: 12px;">
+              <div class="diagnosis-row-item form-grid-3col" style="position: relative; align-items: end;">
+                <div class="form-field-group">
+                  <label class="field-label" for="diagnosisName">Diagnosis Name <span class="required-star" aria-hidden="true">*</span></label>
+                  <input type="text" class="form-input-control diag-name-input" id="diagnosisName" list="diagnosisSuggestions" placeholder="Select or type diagnosis" required>
+                </div>
 
-              <div class="form-field-group">
-                <label class="field-label" for="diagnosisDuration">Duration / Since <span class="required-star" aria-hidden="true">*</span></label>
-                <input type="text" class="form-input-control" id="diagnosisDuration" list="durationSuggestions" placeholder="e.g. 3 months" required>
-              </div>
+                <div class="form-field-group">
+                  <label class="field-label" for="diagnosisDuration">Duration / Since <span class="required-star" aria-hidden="true">*</span></label>
+                  <input type="text" class="form-input-control diag-dur-input" id="diagnosisDuration" list="durationSuggestions" placeholder="e.g. 3 months" required>
+                </div>
 
-              <div class="form-field-group">
-                <label class="field-label" for="diagnosisType">Diagnosis Status</label>
-                <input type="text" class="form-input-control" id="diagnosisType" list="diagnosisTypeSuggestions" placeholder="e.g. Provisional / Confirmed" value="Provisional">
+                <div class="form-field-group">
+                  <label class="field-label" for="diagnosisType">Diagnosis Status</label>
+                  <input type="text" class="form-input-control diag-type-input" id="diagnosisType" list="diagnosisTypeSuggestions" placeholder="e.g. Provisional / Confirmed" value="Provisional">
+                </div>
               </div>
             </div>
           </section>
@@ -1339,7 +1349,40 @@
       const diagnosisNameInput = document.getElementById('diagnosisName');
       const diagnosisDurationInput = document.getElementById('diagnosisDuration');
       const diagnosisTypeInput = document.getElementById('diagnosisType');
+      const diagnosisList = document.getElementById('diagnosisList');
+      const btnAddDiagnosis = document.getElementById('btnAddDiagnosis');
+      const prakurtiAnalysisInput = document.getElementById('prakurtiAnalysis');
+      const patientHealthMetricsStrip = document.getElementById('patientHealthMetricsStrip');
       const examinationFindingsInput = document.getElementById('examinationFindings');
+
+      function addDiagnosisRow(nameVal = '', durVal = '', typeVal = 'Provisional') {
+        if (!diagnosisList) return;
+        const row = document.createElement('div');
+        row.className = 'diagnosis-row-item form-grid-3col';
+        row.style.cssText = 'position: relative; align-items: end; padding-top: 10px; border-top: 1px dashed #e2e8f0;';
+        row.innerHTML = `
+          <div class="form-field-group">
+            <label class="field-label">Diagnosis Name</label>
+            <input type="text" class="form-input-control diag-name-input" list="diagnosisSuggestions" placeholder="Select or type diagnosis" value="${escapeHtml(nameVal)}">
+          </div>
+          <div class="form-field-group">
+            <label class="field-label">Duration / Since</label>
+            <input type="text" class="form-input-control diag-dur-input" list="durationSuggestions" placeholder="e.g. 3 months" value="${escapeHtml(durVal)}">
+          </div>
+          <div class="form-field-group" style="display: flex; gap: 8px; align-items: flex-end;">
+            <div style="flex: 1;">
+              <label class="field-label">Diagnosis Status</label>
+              <input type="text" class="form-input-control diag-type-input" list="diagnosisTypeSuggestions" placeholder="e.g. Provisional / Confirmed" value="${escapeHtml(typeVal || 'Provisional')}">
+            </div>
+            <button type="button" class="btn-remove-med-row" title="Remove diagnosis" onclick="this.closest('.diagnosis-row-item').remove()" style="height: 40px; width: 38px; flex-shrink: 0;">&times;</button>
+          </div>
+        `;
+        diagnosisList.appendChild(row);
+      }
+
+      if (btnAddDiagnosis) {
+        btnAddDiagnosis.addEventListener('click', () => addDiagnosisRow());
+      }
       const doctorNotesInput = document.getElementById('doctorNotes');
       const medicalHistoryNotesInput = document.getElementById('medicalHistoryNotes');
       const followUpNotesInput = document.getElementById('followUpNotes');
@@ -1359,7 +1402,7 @@
           if (!res.ok) return;
           const data = await res.json();
 
-          // Update patient banner even if no prescription exists yet
+          // Update patient banner, auto-populate weight/height/health metrics/Prakurti
           const pInfo = data.patient_info || data.prescription;
           if (pInfo) {
             const pName = pInfo.patient_name || pInfo.full_name || 'Patient';
@@ -1371,6 +1414,39 @@
             if (bannerAvatar) {
               const initials = pName.split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
               bannerAvatar.textContent = initials || 'PT';
+            }
+
+            // Auto-populate Prakurti Analysis
+            if (prakurtiAnalysisInput && !prakurtiAnalysisInput.value && pInfo.prakurti_analysis) {
+              prakurtiAnalysisInput.value = pInfo.prakurti_analysis;
+            }
+
+            // Auto-populate Weight & Height + Latest Health Metrics
+            const hm = pInfo.latest_health_metrics || null;
+            if (vitalWeight && !vitalWeight.value && (hm?.weight || pInfo.weight)) {
+              vitalWeight.value = hm?.weight || pInfo.weight;
+            }
+            if (vitalHeight && !vitalHeight.value && pInfo.height) {
+              vitalHeight.value = pInfo.height;
+            }
+            if (vitalBP && !vitalBP.value && hm?.bp) {
+              vitalBP.value = hm.bp;
+            }
+            if (vitalRBS && !vitalRBS.value && hm?.sugar) {
+              vitalRBS.value = hm.sugar;
+            }
+            recalcBMI();
+
+            if (patientHealthMetricsStrip && hm && (hm.weight || hm.bp || hm.sugar || hm.abdomen)) {
+              const hmParts = [];
+              if (hm.weight) hmParts.push(`<span><strong>Weight:</strong> ${escapeHtml(hm.weight)} kg</span>`);
+              if (pInfo.height) hmParts.push(`<span><strong>Height:</strong> ${escapeHtml(pInfo.height)} cm</span>`);
+              if (hm.bp) hmParts.push(`<span><strong>BP:</strong> ${escapeHtml(hm.bp)} mmHg</span>`);
+              if (hm.sugar) hmParts.push(`<span><strong>Sugar:</strong> ${escapeHtml(hm.sugar)} mg/dL</span>`);
+              if (hm.abdomen) hmParts.push(`<span><strong>Abdomen:</strong> ${escapeHtml(hm.abdomen)} cm</span>`);
+              const dateNote = hm.recorded_date ? ` <span style="color:#64748b;">(Recorded: ${escapeHtml(hm.recorded_date)})</span>` : '';
+              patientHealthMetricsStrip.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;"><strong style="color:#723F1E;">Latest Patient Health Metrics:</strong>${hmParts.join('')}${dateNote}</div>`;
+              patientHealthMetricsStrip.style.display = 'block';
             }
           }
 
@@ -1422,10 +1498,26 @@
               medicalHistoryNotesInput.value = rx.medical_history;
             }
 
-            // Diagnosis
-            if (diagnosisNameInput && rx.diagnosis) diagnosisNameInput.value = rx.diagnosis;
-            if (diagnosisDurationInput && rx.diagnosis_duration) diagnosisDurationInput.value = rx.diagnosis_duration;
-            if (diagnosisTypeInput && rx.diagnosis_type) diagnosisTypeInput.value = rx.diagnosis_type;
+            // Diagnosis (single or multiple rows)
+            if (Array.isArray(rx.diagnoses) && rx.diagnoses.length > 0) {
+              const first = rx.diagnoses[0];
+              if (diagnosisNameInput) diagnosisNameInput.value = first.diagnosis || '';
+              if (diagnosisDurationInput) diagnosisDurationInput.value = first.duration || '';
+              if (diagnosisTypeInput) diagnosisTypeInput.value = first.type || 'Provisional';
+              if (diagnosisList) {
+                diagnosisList.querySelectorAll('.diagnosis-row-item:not(:first-child)').forEach(el => el.remove());
+                rx.diagnoses.slice(1).forEach(d => addDiagnosisRow(d.diagnosis || '', d.duration || '', d.type || 'Provisional'));
+              }
+            } else {
+              if (diagnosisNameInput && rx.diagnosis) diagnosisNameInput.value = rx.diagnosis;
+              if (diagnosisDurationInput && rx.diagnosis_duration) diagnosisDurationInput.value = rx.diagnosis_duration;
+              if (diagnosisTypeInput && rx.diagnosis_type) diagnosisTypeInput.value = rx.diagnosis_type;
+            }
+
+            // Prakurti Analysis & Physical Examinations
+            if (prakurtiAnalysisInput && rx.prakurti_analysis) {
+              prakurtiAnalysisInput.value = rx.prakurti_analysis;
+            }
 
             // Exam findings
             if (Array.isArray(rx.exam_findings_tags)) {
@@ -1524,9 +1616,20 @@
       // ============================================================
       if (btnSubmitPrescription && toast) {
         btnSubmitPrescription.addEventListener('click', async () => {
-          const diagnosisName = diagnosisNameInput?.value.trim() || '';
-          const diagnosisDuration = diagnosisDurationInput?.value.trim() || '';
-          const diagnosisType = diagnosisTypeInput?.value.trim() || 'Provisional';
+          const diagnoses = [];
+          document.querySelectorAll('#diagnosisList .diagnosis-row-item').forEach(row => {
+            const dName = row.querySelector('.diag-name-input')?.value.trim() || '';
+            const dDur = row.querySelector('.diag-dur-input')?.value.trim() || '';
+            const dType = row.querySelector('.diag-type-input')?.value.trim() || 'Provisional';
+            if (dName) {
+              diagnoses.push({ diagnosis: dName, duration: dDur, type: dType });
+            }
+          });
+
+          const diagnosisName = diagnoses.length ? diagnoses.map(d => d.diagnosis).join('; ') : (diagnosisNameInput?.value.trim() || '');
+          const diagnosisDuration = diagnoses.length ? (diagnoses[0].duration || '') : (diagnosisDurationInput?.value.trim() || '');
+          const diagnosisType = diagnoses.length ? (diagnoses[0].type || 'Provisional') : (diagnosisTypeInput?.value.trim() || 'Provisional');
+          const prakurtiAnalysis = prakurtiAnalysisInput?.value.trim() || '';
           const examinationFindings = examinationFindingsInput?.value.trim() || '';
           const doctorNotes = doctorNotesInput?.value.trim() || '';
 
@@ -1676,9 +1779,11 @@
                 symptoms: symptoms,
                 exam_findings_tags: examTags,
                 examination_findings: combinedExamFindings,
+                prakurti_analysis: prakurtiAnalysis,
                 diagnosis_name: diagnosisName,
                 diagnosis_duration: diagnosisDuration,
                 diagnosis_type: diagnosisType,
+                diagnoses: diagnoses,
                 medications: medications,
                 investigations: investigations,
                 lab_results: labResults,

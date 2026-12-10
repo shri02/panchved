@@ -1332,7 +1332,8 @@
       <section class="rx-medication-grid" id="apptRxMedicationGrid"></section>
 
       <section class="rx-findings-section">
-        <div class="rx-findings-row"><span class="rx-findings-label">Examination Findings : </span><span id="apptRxFindings">--</span></div>
+        <div class="rx-findings-row" id="apptRxPrakurtiRow" style="display: none;"><span class="rx-findings-label">Prakurti Analysis : </span><span id="apptRxPrakurti">--</span></div>
+        <div class="rx-findings-row"><span class="rx-findings-label">Physical Examinations : </span><span id="apptRxFindings">--</span></div>
         <div class="rx-findings-row" id="apptRxInvestigationsRow" style="display: none;"><span class="rx-findings-label">Lab Investigations : </span><span id="apptRxInvestigations">--</span></div>
         <div class="rx-findings-row" id="apptRxLabResultsRow" style="display: none;"><span class="rx-findings-label">Lab Results : </span><span id="apptRxLabResults">--</span></div>
         <div class="rx-findings-row" id="apptRxProceduresRow" style="display: none;"><span class="rx-findings-label">Procedures : </span><span id="apptRxProcedures">--</span></div>
@@ -1453,8 +1454,26 @@
         document.getElementById('apptRxAge').textContent = rx.age || '--';
         document.getElementById('apptRxMedHistory').textContent = rx.medical_history || 'None recorded';
         document.getElementById('apptRxSymptoms').textContent = formatApptRxSymptoms(rx.symptoms);
-        const diagTypeStr = rx.diagnosis_type ? ` [${rx.diagnosis_type}]` : '';
-        document.getElementById('apptRxDiagnosis').textContent = (rx.diagnosis ? rx.diagnosis + (rx.diagnosis_duration ? ` (Duration : ${rx.diagnosis_duration})` : '') : '--') + diagTypeStr;
+        if (Array.isArray(rx.diagnoses) && rx.diagnoses.length > 0) {
+          document.getElementById('apptRxDiagnosis').textContent = rx.diagnoses.map(d => {
+            const dur = d.duration ? ` (Duration : ${d.duration})` : '';
+            const typ = d.type ? ` [${d.type}]` : '';
+            return (d.diagnosis || '') + dur + typ;
+          }).filter(Boolean).join(' | ');
+        } else {
+          const diagTypeStr = rx.diagnosis_type ? ` [${rx.diagnosis_type}]` : '';
+          document.getElementById('apptRxDiagnosis').textContent = (rx.diagnosis ? rx.diagnosis + (rx.diagnosis_duration ? ` (Duration : ${rx.diagnosis_duration})` : '') : '--') + diagTypeStr;
+        }
+        const prRow = document.getElementById('apptRxPrakurtiRow');
+        const prEl = document.getElementById('apptRxPrakurti');
+        if (prRow && prEl) {
+          if (rx.prakurti_analysis) {
+            prEl.textContent = rx.prakurti_analysis;
+            prRow.style.display = '';
+          } else {
+            prRow.style.display = 'none';
+          }
+        }
         document.getElementById('apptRxFindings').textContent = rx.examination_findings || 'None recorded';
         document.getElementById('apptRxNotes').textContent = rx.notes || '--';
         document.getElementById('apptRxDoctorName').textContent = rx.doctor_name || 'Doctor';
