@@ -953,7 +953,8 @@
         visibility: visible !important;
       }
 
-      #viewPrescriptionModal {
+      #viewPrescriptionModal,
+      #viewPrescriptionModal.open {
         display: block !important;
         position: static !important;
         inset: auto !important;
@@ -962,14 +963,19 @@
         right: auto !important;
         bottom: auto !important;
         width: 100% !important;
+        max-width: 100% !important;
         height: auto !important;
         min-height: 0 !important;
-        background: transparent !important;
-        padding: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        padding: 18px 22px !important;
         margin: 0 !important;
         box-shadow: none !important;
-        border: none !important;
+        border: 1.5px solid #cbd5e1 !important;
+        border-radius: 8px !important;
         transform: none !important;
+        -webkit-transform: none !important;
         opacity: 1 !important;
       }
 
