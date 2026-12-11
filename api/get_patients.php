@@ -155,34 +155,32 @@ $pPkgMatchSql = "(pkg2.package_name = p.package_name COLLATE utf8mb4_unicode_ci 
 // Doctor Association Clause:
 // Patient should show up if:
 // 1. Patient made consultation directly with the doctor of login (in appointments table), OR
-// 2. Patient package has the doctor of login (in patient_packages or assigned in packages table), OR
-// 3. Patient assigned package in patients table has doctor of login as assigned doctor in packages table, OR
-// 4. Doctor recommended a package to the patient (in recommended_packages table)
+// 2. Patient bought a package with the doctor of login (authoritative assigned doctors in packages table if present, else patient_packages.doctor_name, else patient_packages.doctor_id), OR
+// 3. Patient assigned package in patients table has doctor of login as assigned doctor in packages table
 $doctorWhereClause = "(
     -- 1. Direct consultation or appointment with doctor of login
     EXISTS (
         SELECT 1 FROM appointments a 
         WHERE (a.patient_id = p.id OR (a.patient_name = p.full_name AND p.full_name != ''))
           AND (
-              (a.doctor_id > 0 AND a.doctor_id = ?) 
-              OR (a.doctor_name != '' AND (a.doctor_name = ? OR a.doctor_name = ? OR a.doctor_name LIKE ?))
+              (a.doctor_name IS NOT NULL AND TRIM(a.doctor_name) != '' AND (a.doctor_name = ? OR a.doctor_name = ? OR a.doctor_name LIKE ?))
+              OR ((a.doctor_name IS NULL OR TRIM(a.doctor_name) = '') AND a.doctor_id > 0 AND a.doctor_id = ?)
           )
     )
     OR
     -- 2. Patient package booked with doctor of login (in patient_packages table)
     EXISTS (
         SELECT 1 FROM patient_packages pp
+        LEFT JOIN packages pkg ON {$ppPkgMatchSql}
         WHERE {$ppPhoneSql}
           AND (
-              (pp.doctor_id > 0 AND pp.doctor_id = ?)
-              OR (pp.doctor_name != '' AND (pp.doctor_name = ? OR pp.doctor_name = ? OR pp.doctor_name LIKE ?))
-              OR EXISTS (
-                  SELECT 1 FROM packages pkg 
-                  WHERE {$ppPkgMatchSql}
-                    AND (
-                        {$pkg1ColsSql}
-                    )
-              )
+              CASE
+                  WHEN COALESCE(NULLIF(TRIM(pkg.assigned_doctor), ''), NULLIF(TRIM(pkg.assigned_doctor_one), ''), NULLIF(TRIM(pkg.assigned_doctor_2), ''), NULLIF(TRIM(pkg.assign_doctor_two), '')) IS NOT NULL
+                  THEN ({$pkg1ColsSql})
+                  WHEN pp.doctor_name IS NOT NULL AND TRIM(pp.doctor_name) != ''
+                  THEN (pp.doctor_name = ? OR pp.doctor_name = ? OR pp.doctor_name LIKE ?)
+                  ELSE (pp.doctor_id > 0 AND pp.doctor_id = ?)
+              END
           )
     )
     OR
@@ -195,16 +193,6 @@ $doctorWhereClause = "(
               {$pkg2ColsSql}
           )
     )
-    OR
-    -- 4. Recommended packages by this doctor
-    EXISTS (
-        SELECT 1 FROM recommended_packages rp
-        WHERE {$rpPhoneSql}
-          AND (
-              (rp.doctor_id > 0 AND rp.doctor_id = ?)
-              OR (rp.doctor_name != '' AND (rp.doctor_name = ? OR rp.doctor_name = ? OR rp.doctor_name LIKE ?))
-          )
-    )
 )";
 
 $pkgSingleColParams = [$withDr, $withoutDr, $doctorName, $docIdStr, $docCodeMatch, $likeDoc];
@@ -212,16 +200,14 @@ $pkgFourColsParams = array_merge($pkgSingleColParams, $pkgSingleColParams, $pkgS
 
 $doctorParams = array_merge(
     // 1. appointments
-    [$doctorId, $withDr, $withoutDr, $likeDoc],
-    // 2. patient_packages
-    [$doctorId, $withDr, $withoutDr, $likeDoc],
+    [$withDr, $withoutDr, $likeDoc, $doctorId],
+    // 2. patient_packages + packages
     $pkgFourColsParams,
+    [$withDr, $withoutDr, $likeDoc, $doctorId],
     // 3. packages in patients.package_name
-    $pkgFourColsParams,
-    // 4. recommended_packages
-    [$doctorId, $withDr, $withoutDr, $likeDoc]
+    $pkgFourColsParams
 );
-$doctorTypes = "isss" . "isss" . str_repeat("s", 24) . str_repeat("s", 24) . "isss";
+$doctorTypes = "sssi" . str_repeat("s", 24) . "sssi" . str_repeat("s", 24);
 
 // Build Dynamic SQL Query & Parameter Bindings
 $whereClauses = [$doctorWhereClause];

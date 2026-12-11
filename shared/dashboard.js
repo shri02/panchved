@@ -1259,12 +1259,31 @@ document.addEventListener('DOMContentLoaded', () => {
     if (existing) existing.remove();
 
     const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const fmtDateDMY = (dStr) => {
+      const s = String(dStr ?? '').trim();
+      if (!s) return '';
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+      return s;
+    };
+    const fmtTime12 = (tStr) => {
+      const s = String(tStr ?? '').trim();
+      if (!s) return '';
+      if (/\b(AM|PM)\b/i.test(s)) return s;
+      return s.replace(/\b(\d{1,2}):(\d{2})(?::\d{2})?\b/g, (_, hRaw, min) => {
+        const h24 = parseInt(hRaw, 10);
+        if (Number.isNaN(h24) || h24 > 23) return `${hRaw}:${min}`;
+        const ampm = h24 >= 12 ? 'PM' : 'AM';
+        const h12 = h24 % 12 || 12;
+        return `${h12}:${min} ${ampm}`;
+      });
+    };
 
     const consultHtml = consults.length > 0
       ? consults.slice(0, 3).map(c => `
           <div style="padding: 8px 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.84rem;">
             <div style="font-weight: 600; color: #1e293b;">${esc(c.patient_name)} <span style="color: #64748b; font-weight: 500;">(${esc(c.appointment_id)})</span></div>
-            <div style="color: #475569; font-size: 0.78rem; margin-top: 2px;">${esc(c.date)}${c.time ? ' • ' + esc(c.time) : ''}</div>
+            <div style="color: #475569; font-size: 0.78rem; margin-top: 2px;">${esc(fmtDateDMY(c.date))}${c.time ? ' • ' + esc(fmtTime12(c.time)) : ''}</div>
           </div>
         `).join('')
       : '<p style="margin: 0; font-size: 0.82rem; color: #64748b;">No upcoming consultations scheduled.</p>';
@@ -1273,7 +1292,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? workshops.slice(0, 3).map(w => `
           <div style="padding: 8px 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.84rem;">
             <div style="font-weight: 600; color: #1e293b;">${esc(w.title)}</div>
-            <div style="color: #475569; font-size: 0.78rem; margin-top: 2px;">${esc(w.date)}${w.time ? ' • ' + esc(w.time) : ''}</div>
+            <div style="color: #475569; font-size: 0.78rem; margin-top: 2px;">${esc(fmtDateDMY(w.date))}${w.time ? ' • ' + esc(fmtTime12(w.time)) : ''}</div>
           </div>
         `).join('')
       : '<p style="margin: 0; font-size: 0.82rem; color: #64748b;">No upcoming workshops enrolled.</p>';

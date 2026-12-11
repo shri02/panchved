@@ -392,19 +392,18 @@ $pp2PkgMatchSql = "(pkg.id = pp2.package_id OR pkg.package_name = pp2.package_na
 $pPkgMatchSql = "(pkg2.package_name = p.package_name COLLATE utf8mb4_unicode_ci OR (p.package_name LIKE 'Package %' AND pkg2.package_name = SUBSTRING(p.package_name, 9) COLLATE utf8mb4_unicode_ci))";
 
 // STRICT: Only return patients who had a consultation or bought a package with this doctor
+$pkgHasAssignedDoc = "COALESCE(NULLIF(TRIM(pkg.assigned_doctor), ''), NULLIF(TRIM(pkg.assigned_doctor_one), ''), NULLIF(TRIM(pkg.assigned_doctor_2), ''), NULLIF(TRIM(pkg.assign_doctor_two), '')) IS NOT NULL";
 $whereClauses = [];
 if (!empty($rawDocName)) {
     $nameLike = $cleanDocName !== '' ? " OR a.doctor_name LIKE '%{$escapedCleanName}%'" : '';
-    $ppNameLike = $cleanDocName !== '' ? " OR pp.doctor_name LIKE '%{$escapedCleanName}%'" : '';
+    $ppNameLike = $cleanDocName !== '' ? " OR pp2.doctor_name LIKE '%{$escapedCleanName}%'" : '';
 
-    $whereClauses[] = "EXISTS (SELECT 1 FROM appointments a WHERE (a.doctor_id = {$doctorId} OR a.doctor_name = '{$escapedDocName}' OR a.doctor_name = '{$escapedCleanName}' OR a.doctor_name = '{$escapedWithDr}'{$nameLike}) AND (a.patient_id = p.id OR (a.patient_name != '' AND a.patient_name = p.full_name)))";
-    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp WHERE (pp.doctor_id = {$doctorId} OR pp.doctor_name = '{$escapedDocName}' OR pp.doctor_name = '{$escapedCleanName}' OR pp.doctor_name = '{$escapedWithDr}'{$ppNameLike}) AND {$ppPhoneMatch})";
-    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp2 JOIN packages pkg ON {$pp2PkgMatchSql} WHERE {$pp2PhoneMatch} AND {$pkgMatch1})";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM appointments a WHERE (a.patient_id = p.id OR (a.patient_name != '' AND a.patient_name = p.full_name)) AND ((a.doctor_name IS NOT NULL AND TRIM(a.doctor_name) != '' AND (a.doctor_name = '{$escapedDocName}' OR a.doctor_name = '{$escapedCleanName}' OR a.doctor_name = '{$escapedWithDr}'{$nameLike})) OR ((a.doctor_name IS NULL OR TRIM(a.doctor_name) = '') AND a.doctor_id = {$doctorId})))";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp2 LEFT JOIN packages pkg ON {$pp2PkgMatchSql} WHERE {$pp2PhoneMatch} AND (CASE WHEN {$pkgHasAssignedDoc} THEN {$pkgMatch1} WHEN pp2.doctor_name IS NOT NULL AND TRIM(pp2.doctor_name) != '' THEN (pp2.doctor_name = '{$escapedDocName}' OR pp2.doctor_name = '{$escapedCleanName}' OR pp2.doctor_name = '{$escapedWithDr}'{$ppNameLike}) ELSE pp2.doctor_id = {$doctorId} END))";
     $whereClauses[] = "EXISTS (SELECT 1 FROM packages pkg2 WHERE {$pPkgMatchSql} AND p.package_name IS NOT NULL AND p.package_name != '' AND {$pkgMatch2})";
 } else {
-    $whereClauses[] = "EXISTS (SELECT 1 FROM appointments a WHERE a.doctor_id = {$doctorId} AND (a.patient_id = p.id OR (a.patient_name != '' AND a.patient_name = p.full_name)))";
-    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp WHERE pp.doctor_id = {$doctorId} AND {$ppPhoneMatch})";
-    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp2 JOIN packages pkg ON {$pp2PkgMatchSql} WHERE {$pp2PhoneMatch} AND {$pkgMatch1})";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM appointments a WHERE a.doctor_id = {$doctorId} AND (a.doctor_name IS NULL OR TRIM(a.doctor_name) = '') AND (a.patient_id = p.id OR (a.patient_name != '' AND a.patient_name = p.full_name)))";
+    $whereClauses[] = "EXISTS (SELECT 1 FROM patient_packages pp2 LEFT JOIN packages pkg ON {$pp2PkgMatchSql} WHERE {$pp2PhoneMatch} AND (CASE WHEN {$pkgHasAssignedDoc} THEN {$pkgMatch1} ELSE ((pp2.doctor_name IS NULL OR TRIM(pp2.doctor_name) = '') AND pp2.doctor_id = {$doctorId}) END))";
     $whereClauses[] = "EXISTS (SELECT 1 FROM packages pkg2 WHERE {$pPkgMatchSql} AND p.package_name IS NOT NULL AND p.package_name != '' AND {$pkgMatch2})";
 }
 
