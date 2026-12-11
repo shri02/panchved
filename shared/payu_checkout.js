@@ -94,6 +94,8 @@
     }
   };
 
-  window.CashfreeCheckout = CashfreeCheckout;
-  window.PayUCheckout = CashfreeCheckout;
+  if (!window.CashfreeCheckout) {
+    window.CashfreeCheckout = CashfreeCheckout;
+  }
+  window.PayUCheckout = window.CashfreeCheckout;
 })(window);

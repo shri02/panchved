@@ -144,11 +144,11 @@ try {
             }
         } else {
             $fixedVal = (float)$coupon['discount_value'];
-            if ($fixedVal > $amount) {
+            if ($fixedVal >= $amount) {
                 http_response_code(400);
                 echo json_encode([
                     'success' => false,
-                    'message' => 'This coupon amount (₹' . number_format($fixedVal, 2) . ') is larger than the product price (₹' . number_format($amount, 2) . ') and cannot be used.'
+                    'message' => 'This coupon cannot be used for product/service below and equal to coupon amount (₹' . number_format($fixedVal, 2) . ').'
                 ]);
                 exit();
             }
@@ -160,7 +160,7 @@ try {
             http_response_code(400);
             echo json_encode([
                 'success' => false,
-                'message' => 'Final payable amount after coupon discount must be at least ₹1.00.'
+                'message' => 'This coupon cannot be used for product/service below and equal to coupon amount.'
             ]);
             exit();
         }
