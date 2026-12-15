@@ -570,8 +570,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const clientNow = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 
     // 1. Fetch Today's Upcoming Consultations for this doctor using get_appointments.php
-    fetch(getApiUrl(`get_appointments.php?tab=upcoming&today=1&page=${page}&limit=${itemsPerPage}&doctor_id=${doctorId}&client_now=${encodeURIComponent(clientNow)}`), {
+    fetch(getApiUrl(`get_appointments.php?tab=upcoming&today=1&page=${page}&limit=${itemsPerPage}&doctor_id=${doctorId}&client_now=${encodeURIComponent(clientNow)}&_t=${Date.now()}`), {
       method: 'GET',
+      cache: 'no-store',
       headers: {
         'Accept': 'application/json'
       }
