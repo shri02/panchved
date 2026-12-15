@@ -428,9 +428,37 @@
               </div>
             </div>
 
-            <div class="form-field-group" style="margin-bottom: 14px;">
-              <label class="field-label" for="prakurtiAnalysis">Prakurti Analysis</label>
-              <textarea class="form-textarea-control" id="prakurtiAnalysis" placeholder="Auto-populated from patient's Prakruti assessment (or enter manually)..." rows="2"></textarea>
+            <div class="prakurti-editor-card" id="prakurtiEditorCard">
+              <input type="hidden" id="prakurtiAnalysis" value="">
+              <div class="prakurti-editor-header">
+                <div class="prakurti-editor-title-wrap">
+                  <label class="field-label" for="prakurtiDoshaInput" style="margin: 0;">Prakurti Analysis</label>
+                  <span class="prakurti-editor-badge">Constitution &amp; Traits</span>
+                </div>
+                <div class="prakurti-dosha-pills" id="prakurtiDoshaPills" role="group" aria-label="Quick select Prakurti dosha">
+                  <button type="button" class="prakurti-dosha-pill" data-dosha="Vata Prakruti">Vata</button>
+                  <button type="button" class="prakurti-dosha-pill" data-dosha="Pitta Prakruti">Pitta</button>
+                  <button type="button" class="prakurti-dosha-pill" data-dosha="Kapha Prakruti">Kapha</button>
+                  <button type="button" class="prakurti-dosha-pill" data-dosha="Vata-Pitta Prakruti">Vata-Pitta</button>
+                  <button type="button" class="prakurti-dosha-pill" data-dosha="Pitta-Kapha Prakruti">Pitta-Kapha</button>
+                  <button type="button" class="prakurti-dosha-pill" data-dosha="Vata-Kapha Prakruti">Vata-Kapha</button>
+                  <button type="button" class="prakurti-dosha-pill" data-dosha="Tridosha Prakruti">Tridosha</button>
+                </div>
+              </div>
+
+              <div class="prakurti-dosha-row">
+                <input type="text" class="prakurti-dosha-input" id="prakurtiDoshaInput" placeholder="Dosha / Constitution (e.g. Vata-Pitta Prakruti)">
+              </div>
+
+              <div class="prakurti-traits-grid" id="prakurtiTraitsGrid"></div>
+
+              <div class="prakurti-footer-row">
+                <input type="text" class="prakurti-notes-input" id="prakurtiNotesInput" placeholder="Additional Prakurti notes (optional)...">
+                <div class="prakurti-add-trait-wrap">
+                  <input type="text" class="prakurti-add-trait-input" id="prakurtiNewTraitInput" placeholder="Custom trait...">
+                  <button type="button" class="btn-prakurti-add-trait" id="btnAddPrakurtiTrait">+ Add Trait</button>
+                </div>
+              </div>
             </div>
 
             <div class="chip-section-block" data-chip-group="exam_findings">
@@ -1352,6 +1380,189 @@
       const diagnosisList = document.getElementById('diagnosisList');
       const btnAddDiagnosis = document.getElementById('btnAddDiagnosis');
       const prakurtiAnalysisInput = document.getElementById('prakurtiAnalysis');
+      const prakurtiDoshaInput = document.getElementById('prakurtiDoshaInput');
+      const prakurtiDoshaPills = document.getElementById('prakurtiDoshaPills');
+      const prakurtiTraitsGrid = document.getElementById('prakurtiTraitsGrid');
+      const prakurtiNotesInput = document.getElementById('prakurtiNotesInput');
+      const prakurtiNewTraitInput = document.getElementById('prakurtiNewTraitInput');
+      const btnAddPrakurtiTrait = document.getElementById('btnAddPrakurtiTrait');
+
+      const DEFAULT_PRAKURTI_TRAITS = [
+        'Appetite', 'Sleep', 'Skin', 'Hair',
+        'Bowel', 'Stress', 'Body Temp', 'Activity'
+      ];
+      let prakurtiTraitsState = DEFAULT_PRAKURTI_TRAITS.map(label => ({
+        label,
+        value: '',
+        custom: false
+      }));
+
+      function syncDoshaPillActive() {
+        if (!prakurtiDoshaPills || !prakurtiDoshaInput) return;
+        const val = prakurtiDoshaInput.value.trim().toLowerCase();
+        prakurtiDoshaPills.querySelectorAll('.prakurti-dosha-pill').forEach(btn => {
+          const d = (btn.dataset.dosha || '').toLowerCase();
+          const shortD = d.replace(/\s*prakruti$/i, '');
+          const isMatch = val && (val === d || val === shortD);
+          btn.classList.toggle('active', !!isMatch);
+        });
+      }
+
+      function syncPrakurtiFromEditor() {
+        if (!prakurtiAnalysisInput) return;
+        const dosha = prakurtiDoshaInput ? prakurtiDoshaInput.value.trim() : '';
+        const notes = prakurtiNotesInput ? prakurtiNotesInput.value.trim() : '';
+        const traitParts = prakurtiTraitsState
+          .filter(t => t.label.trim() && t.value.trim())
+          .map(t => `${t.label.trim()}: ${t.value.trim()}`);
+        const segments = [];
+        if (dosha) segments.push(dosha);
+        if (traitParts.length) segments.push(traitParts.join(', '));
+        if (notes) segments.push(notes);
+        prakurtiAnalysisInput.value = segments.join(' | ');
+        syncDoshaPillActive();
+      }
+
+      function renderPrakurtiTraitsGrid() {
+        if (!prakurtiTraitsGrid) return;
+        prakurtiTraitsGrid.innerHTML = '';
+        prakurtiTraitsState.forEach((trait, idx) => {
+          const card = document.createElement('div');
+          card.className = 'prakurti-trait-card';
+
+          const head = document.createElement('div');
+          head.className = 'prakurti-trait-head';
+
+          const lbl = document.createElement('label');
+          lbl.className = 'prakurti-trait-label';
+          lbl.textContent = trait.label;
+          lbl.setAttribute('for', `prakurti-trait-${idx}`);
+          head.appendChild(lbl);
+
+          if (trait.custom) {
+            const rmBtn = document.createElement('button');
+            rmBtn.type = 'button';
+            rmBtn.className = 'prakurti-trait-remove';
+            rmBtn.title = 'Remove trait';
+            rmBtn.innerHTML = '&times;';
+            rmBtn.addEventListener('click', () => {
+              prakurtiTraitsState.splice(idx, 1);
+              renderPrakurtiTraitsGrid();
+              syncPrakurtiFromEditor();
+            });
+            head.appendChild(rmBtn);
+          }
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.id = `prakurti-trait-${idx}`;
+          input.className = 'prakurti-trait-input';
+          input.placeholder = 'Not recorded';
+          input.value = trait.value || '';
+          input.addEventListener('input', () => {
+            prakurtiTraitsState[idx].value = input.value;
+            syncPrakurtiFromEditor();
+          });
+
+          card.appendChild(head);
+          card.appendChild(input);
+          prakurtiTraitsGrid.appendChild(card);
+        });
+      }
+
+      function loadPrakurtiIntoEditor(rawStr) {
+        const raw = String(rawStr || '').trim();
+        prakurtiTraitsState = DEFAULT_PRAKURTI_TRAITS.map(label => ({
+          label,
+          value: '',
+          custom: false
+        }));
+        let doshaVal = '';
+        const extraNotes = [];
+
+        if (raw) {
+          const segments = raw.split('|').map(s => s.trim()).filter(Boolean);
+          segments.forEach((seg, segIdx) => {
+            if (seg.includes(':')) {
+              const pairs = seg.split(',').map(p => p.trim()).filter(Boolean);
+              pairs.forEach(pair => {
+                const colonIdx = pair.indexOf(':');
+                if (colonIdx > 0) {
+                  const k = pair.slice(0, colonIdx).trim();
+                  const v = pair.slice(colonIdx + 1).trim();
+                  const existing = prakurtiTraitsState.find(
+                    t => t.label.toLowerCase() === k.toLowerCase()
+                  );
+                  if (existing) {
+                    existing.value = v;
+                  } else {
+                    prakurtiTraitsState.push({ label: k, value: v, custom: true });
+                  }
+                } else if (pair) {
+                  extraNotes.push(pair);
+                }
+              });
+            } else if (segIdx === 0 && !doshaVal) {
+              doshaVal = seg;
+            } else {
+              extraNotes.push(seg);
+            }
+          });
+        }
+
+        if (prakurtiDoshaInput) prakurtiDoshaInput.value = doshaVal;
+        if (prakurtiNotesInput) prakurtiNotesInput.value = extraNotes.join(' | ');
+        renderPrakurtiTraitsGrid();
+        syncPrakurtiFromEditor();
+      }
+
+      if (prakurtiDoshaPills && prakurtiDoshaInput) {
+        prakurtiDoshaPills.querySelectorAll('.prakurti-dosha-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const clicked = btn.dataset.dosha || '';
+            if (prakurtiDoshaInput.value.trim().toLowerCase() === clicked.toLowerCase()) {
+              prakurtiDoshaInput.value = '';
+            } else {
+              prakurtiDoshaInput.value = clicked;
+            }
+            syncPrakurtiFromEditor();
+          });
+        });
+        prakurtiDoshaInput.addEventListener('input', syncPrakurtiFromEditor);
+      }
+
+      if (prakurtiNotesInput) {
+        prakurtiNotesInput.addEventListener('input', syncPrakurtiFromEditor);
+      }
+
+      if (btnAddPrakurtiTrait && prakurtiNewTraitInput) {
+        const handleAddTrait = () => {
+          const name = prakurtiNewTraitInput.value.trim();
+          if (!name) return;
+          const existingIdx = prakurtiTraitsState.findIndex(
+            t => t.label.toLowerCase() === name.toLowerCase()
+          );
+          if (existingIdx >= 0) {
+            const existingInput = document.getElementById(`prakurti-trait-${existingIdx}`);
+            if (existingInput) existingInput.focus();
+          } else {
+            prakurtiTraitsState.push({ label: name, value: '', custom: true });
+            renderPrakurtiTraitsGrid();
+            const newInput = document.getElementById(`prakurti-trait-${prakurtiTraitsState.length - 1}`);
+            if (newInput) newInput.focus();
+          }
+          prakurtiNewTraitInput.value = '';
+        };
+        btnAddPrakurtiTrait.addEventListener('click', handleAddTrait);
+        prakurtiNewTraitInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleAddTrait();
+          }
+        });
+      }
+
+      renderPrakurtiTraitsGrid();
       const patientHealthMetricsStrip = document.getElementById('patientHealthMetricsStrip');
       const examinationFindingsInput = document.getElementById('examinationFindings');
 
@@ -1418,7 +1629,7 @@
 
             // Auto-populate Prakurti Analysis
             if (prakurtiAnalysisInput && !prakurtiAnalysisInput.value && pInfo.prakurti_analysis) {
-              prakurtiAnalysisInput.value = pInfo.prakurti_analysis;
+              loadPrakurtiIntoEditor(pInfo.prakurti_analysis);
             }
 
             // Auto-populate Weight & Height + Latest Health Metrics
@@ -1516,7 +1727,7 @@
 
             // Prakurti Analysis & Physical Examinations
             if (prakurtiAnalysisInput && rx.prakurti_analysis) {
-              prakurtiAnalysisInput.value = rx.prakurti_analysis;
+              loadPrakurtiIntoEditor(rx.prakurti_analysis);
             }
 
             // Exam findings

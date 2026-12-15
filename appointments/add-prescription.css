@@ -892,3 +892,256 @@
     width: 100%;
   }
 }
+
+/* ==========================================================================
+   Structured Prakurti Analysis Editor Card
+   ========================================================================== */
+.prakurti-editor-card {
+  background: #faf6ee;
+  border: 1px solid #e7e0d3;
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.prakurti-editor-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #ebe4d6;
+}
+
+.prakurti-editor-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prakurti-editor-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #723f1e;
+  background: #fbf2eb;
+  border: 1px solid #ead4c2;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.prakurti-dosha-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.prakurti-dosha-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.prakurti-dosha-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #dfd6c7;
+  background: #ffffff;
+  color: #47433c;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.prakurti-dosha-pill:hover {
+  border-color: #723f1e;
+  color: #723f1e;
+  background: #fbf2eb;
+}
+
+.prakurti-dosha-pill.active {
+  background: #723f1e;
+  border-color: #723f1e;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(114, 63, 30, 0.2);
+}
+
+.prakurti-dosha-input {
+  flex: 1;
+  min-width: 190px;
+  padding: 7px 12px;
+  border: 1px solid #dfd6c7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #25231f;
+  font-size: 0.86rem;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.prakurti-dosha-input:focus {
+  border-color: #723f1e;
+  box-shadow: 0 0 0 3px rgba(114, 63, 30, 0.1);
+}
+
+.prakurti-traits-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.prakurti-trait-card {
+  background: #ffffff;
+  border: 1px solid #e7e0d3;
+  border-radius: 10px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  position: relative;
+}
+
+.prakurti-trait-card:focus-within {
+  border-color: #723f1e;
+  box-shadow: 0 0 0 3px rgba(114, 63, 30, 0.08);
+}
+
+.prakurti-trait-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.prakurti-trait-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #7a7267;
+}
+
+.prakurti-trait-remove {
+  background: none;
+  border: none;
+  color: #9a9286;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.prakurti-trait-remove:hover {
+  color: #c53030;
+}
+
+.prakurti-trait-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px dashed #e5ddd0;
+  padding: 3px 0;
+  background: transparent;
+  color: #25231f;
+  font-size: 0.86rem;
+  font-weight: 600;
+  outline: none;
+  font-family: inherit;
+}
+
+.prakurti-trait-input::placeholder {
+  color: #b5ada0;
+  font-weight: 400;
+}
+
+.prakurti-trait-input:focus {
+  border-bottom-color: #723f1e;
+}
+
+.prakurti-footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.prakurti-notes-input {
+  flex: 1;
+  min-width: 220px;
+  padding: 8px 12px;
+  border: 1px solid #dfd6c7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #25231f;
+  font-size: 0.84rem;
+  font-family: inherit;
+  outline: none;
+}
+
+.prakurti-notes-input:focus {
+  border-color: #723f1e;
+  box-shadow: 0 0 0 3px rgba(114, 63, 30, 0.1);
+}
+
+.prakurti-add-trait-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prakurti-add-trait-input {
+  width: 140px;
+  padding: 7px 10px;
+  border: 1px solid #dfd6c7;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 0.82rem;
+  color: #25231f;
+  outline: none;
+}
+
+.prakurti-add-trait-input:focus {
+  border-color: #723f1e;
+}
+
+.btn-prakurti-add-trait {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid #dfd6c7;
+  background: #ffffff;
+  color: #723f1e;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.btn-prakurti-add-trait:hover {
+  background: #723f1e;
+  border-color: #723f1e;
+  color: #ffffff;
+}
+
+@media (max-width: 1024px) {
+  .prakurti-traits-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .prakurti-traits-grid {
+    grid-template-columns: 1fr;
+  }
+}

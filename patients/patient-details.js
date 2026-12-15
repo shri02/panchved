@@ -962,7 +962,33 @@ document.addEventListener('DOMContentLoaded', () => {
           const rxPrakurti = document.getElementById('rxPrakurti');
           if (rxPrakurtiRow && rxPrakurti) {
             if (rx.prakurti_analysis) {
-              rxPrakurti.textContent = rx.prakurti_analysis;
+              const escPr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+              const segments = String(rx.prakurti_analysis).split('|').map(s => s.trim()).filter(Boolean);
+              let dosha = '';
+              const traits = [];
+              const notes = [];
+              segments.forEach((seg, idx) => {
+                if (seg.includes(':')) {
+                  seg.split(',').map(p => p.trim()).filter(Boolean).forEach(pair => {
+                    const ci = pair.indexOf(':');
+                    if (ci > 0) {
+                      traits.push({ key: pair.slice(0, ci).trim(), val: pair.slice(ci + 1).trim() });
+                    } else {
+                      notes.push(pair);
+                    }
+                  });
+                } else if (idx === 0 && !dosha) {
+                  dosha = seg;
+                } else {
+                  notes.push(seg);
+                }
+              });
+              let prHtml = '';
+              if (dosha) prHtml += `<div class="rx-prakurti-header"><span class="rx-prakurti-dosha-pill">${escPr(dosha)}</span></div>`;
+              if (traits.length) prHtml += `<div class="rx-prakurti-traits">${traits.map(t => `<span class="rx-prakurti-trait"><span class="rx-prakurti-trait-key">${escPr(t.key)}:</span> ${escPr(t.val)}</span>`).join('')}</div>`;
+              if (notes.length) prHtml += `<div class="rx-prakurti-note">${escPr(notes.join(' | '))}</div>`;
+              rxPrakurtiRow.classList.add('rx-prakurti-row');
+              rxPrakurti.innerHTML = prHtml || escPr(rx.prakurti_analysis);
               rxPrakurtiRow.style.display = '';
             } else {
               rxPrakurtiRow.style.display = 'none';

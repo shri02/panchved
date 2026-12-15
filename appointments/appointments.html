@@ -133,6 +133,64 @@
     .rx-label,
     .rx-findings-label {
       font-weight: 700;
+    }
+    .rx-prakurti-row {
+      background: #faf6ee;
+      border: 1px solid #e7e0d3;
+      border-bottom: 1px solid #e7e0d3 !important;
+      border-radius: 10px;
+      padding: 10px 14px !important;
+      margin-bottom: 8px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .rx-prakurti-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0 8px;
+    }
+    .rx-prakurti-dosha-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: #723f1e;
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .rx-prakurti-traits {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .rx-prakurti-trait {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      background: #ffffff;
+      border: 1px solid #e7e0d3;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      color: #25231f;
+      font-weight: 600;
+    }
+    .rx-prakurti-trait-key {
+      color: #6e675c;
+      font-weight: 500;
+    }
+    .rx-prakurti-note {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: #47433c;
+      font-weight: 500;
+    }
       color: #475569;
     }
     .rx-medication-grid {
@@ -1468,7 +1526,32 @@
         const prEl = document.getElementById('apptRxPrakurti');
         if (prRow && prEl) {
           if (rx.prakurti_analysis) {
-            prEl.textContent = rx.prakurti_analysis;
+            const segments = String(rx.prakurti_analysis).split('|').map(s => s.trim()).filter(Boolean);
+            let dosha = '';
+            const traits = [];
+            const notes = [];
+            segments.forEach((seg, idx) => {
+              if (seg.includes(':')) {
+                seg.split(',').map(p => p.trim()).filter(Boolean).forEach(pair => {
+                  const ci = pair.indexOf(':');
+                  if (ci > 0) {
+                    traits.push({ key: pair.slice(0, ci).trim(), val: pair.slice(ci + 1).trim() });
+                  } else {
+                    notes.push(pair);
+                  }
+                });
+              } else if (idx === 0 && !dosha) {
+                dosha = seg;
+              } else {
+                notes.push(seg);
+              }
+            });
+            let prHtml = '';
+            if (dosha) prHtml += `<div class="rx-prakurti-header"><span class="rx-prakurti-dosha-pill">${escApptRx(dosha)}</span></div>`;
+            if (traits.length) prHtml += `<div class="rx-prakurti-traits">${traits.map(t => `<span class="rx-prakurti-trait"><span class="rx-prakurti-trait-key">${escApptRx(t.key)}:</span> ${escApptRx(t.val)}</span>`).join('')}</div>`;
+            if (notes.length) prHtml += `<div class="rx-prakurti-note">${escApptRx(notes.join(' | '))}</div>`;
+            prRow.classList.add('rx-prakurti-row');
+            prEl.innerHTML = prHtml || escApptRx(rx.prakurti_analysis);
             prRow.style.display = '';
           } else {
             prRow.style.display = 'none';
