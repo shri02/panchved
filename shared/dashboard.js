@@ -148,6 +148,58 @@ document.addEventListener('DOMContentLoaded', () => {
       welcomeSubtitle.textContent = `Welcome Back ${docName}!`;
     }
 
+    // 3b. Update Doctor Referral Code & Link Card on Dashboard
+    const refCard = document.getElementById('doctorReferralCard');
+    const refCodeEl = document.getElementById('doctorReferralCode');
+    const refLinkEl = document.getElementById('doctorReferralLink');
+    const btnCopyRefCode = document.getElementById('btnCopyReferralCode');
+    const btnCopyRefLink = document.getElementById('btnCopyReferralLink');
+    const refCode = (doctor.referral_code || '').trim();
+    if (refCard && refCodeEl && refLinkEl) {
+      if (refCode) {
+        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const patientBase = isLocal
+          ? `${window.location.origin}/panchved-patient/`
+          : 'https://portal.ocayur.com/';
+        const refLink = `${patientBase}?ref=${encodeURIComponent(refCode)}#create-account`;
+
+        refCodeEl.textContent = refCode;
+        refLinkEl.value = refLink;
+        refCard.style.display = 'block';
+
+        if (btnCopyRefCode && !btnCopyRefCode.dataset.bound) {
+          btnCopyRefCode.dataset.bound = '1';
+          btnCopyRefCode.addEventListener('click', async () => {
+            const val = refCodeEl.textContent.trim();
+            if (!val || val === '--') return;
+            try {
+              await navigator.clipboard.writeText(val);
+              showToast('Referral code copied!');
+            } catch (_) {
+              showToast('Copy failed. Please copy manually.', 'error');
+            }
+          });
+        }
+
+        if (btnCopyRefLink && !btnCopyRefLink.dataset.bound) {
+          btnCopyRefLink.dataset.bound = '1';
+          btnCopyRefLink.addEventListener('click', async () => {
+            const val = refLinkEl.value.trim();
+            if (!val) return;
+            try {
+              await navigator.clipboard.writeText(val);
+              showToast('Referral link copied!');
+            } catch (_) {
+              refLinkEl.select();
+              showToast('Copy failed. Please copy manually.', 'error');
+            }
+          });
+        }
+      } else {
+        refCard.style.display = 'none';
+      }
+    }
+
     // 4. Update Course Checkout 'Your Details' section display elements
     const nameEls = document.querySelectorAll('#displayUserName, #coursesUserName, .checkout-user-name');
     const emailEls = document.querySelectorAll('#displayUserEmail, #coursesUserEmail, .checkout-user-email');

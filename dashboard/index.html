@@ -260,6 +260,38 @@
           </div>
         </section>
 
+        <!-- Doctor Referral Code & Link Card -->
+        <section class="doctor-referral-card" id="doctorReferralCard" aria-label="Doctor Referral Details" style="background: #ffffff; border: 1px solid #ece5d9; border-radius: 14px; padding: 18px 22px; margin-bottom: 22px; box-shadow: 0 2px 8px rgba(72, 72, 49, 0.05); display: none;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+            <div style="display: flex; align-items: center; gap: 12px; min-width: 220px;">
+              <div style="width: 42px; height: 42px; border-radius: 12px; background: #fbf2eb; color: #723f1e; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="8.5" cy="7" r="4"></circle>
+                  <polyline points="17 11 19 13 23 9"></polyline>
+                </svg>
+              </div>
+              <div>
+                <h2 style="margin: 0 0 2px; font-size: 0.98rem; font-weight: 700; color: #25231f;">Your Patient Referral</h2>
+                <p style="margin: 0; font-size: 0.8rem; color: #6e675c;">Share your code or link with patients when they register.</p>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; flex: 1; justify-content: flex-end;">
+              <div style="display: flex; align-items: center; gap: 8px; background: #faf6ee; border: 1px dashed #b45309; border-radius: 10px; padding: 7px 12px;">
+                <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #7a7267;">Code:</span>
+                <span id="doctorReferralCode" style="font-family: monospace; font-size: 0.94rem; font-weight: 800; color: #723f1e; letter-spacing: 0.03em;">--</span>
+                <button type="button" id="btnCopyReferralCode" title="Copy referral code" style="border: 1px solid #dfd6c7; background: #ffffff; color: #723f1e; border-radius: 6px; padding: 4px 9px; font-size: 0.76rem; font-weight: 700; cursor: pointer;">Copy</button>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 5px 8px 5px 12px; flex: 1; min-width: 240px; max-width: 440px;">
+                <input type="text" id="doctorReferralLink" readonly value="" aria-label="Patient referral link" style="border: none; background: transparent; width: 100%; font-size: 0.82rem; color: #334155; font-weight: 500; outline: none; text-overflow: ellipsis;" />
+                <button type="button" id="btnCopyReferralLink" title="Copy referral link" style="border: none; background: #484831; color: #ffffff; border-radius: 7px; padding: 6px 12px; font-size: 0.78rem; font-weight: 700; cursor: pointer; white-space: nowrap;">Copy Link</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- Today's Consultation Section Card -->
         <section class="consultation-card" aria-labelledby="consultationHeading">
           <h2 id="consultationHeading" class="section-title">Today's Consultation</h2>

@@ -4,6 +4,29 @@
  * Provides dynamic metrics, doctor info, today's consultations table, and pagination from MySQL
  */
 
+ob_start();
+
+register_shutdown_function(function () {
+    $err = error_get_last();
+    if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        if (ob_get_length()) {
+            ob_clean();
+        }
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=utf-8');
+            http_response_code(500);
+        }
+        echo json_encode([
+            'success' => false,
+            'message' => 'Fatal server error: ' . ($err['message'] ?? 'Unknown error'),
+            'error_type' => 'FatalError',
+            'error_code' => $err['type'],
+            'sqlstate' => null,
+            'error_details' => ($err['file'] ?? '') . ':' . ($err['line'] ?? 0)
+        ], JSON_UNESCAPED_UNICODE);
+    }
+});
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, OPTIONS');
@@ -12,10 +35,6 @@ header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-W
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
     http_response_code(200);
     exit();
-}
-
-if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-    session_start();
 }
 
 // Convert PHP warnings and notices to ErrorException so they don't corrupt JSON output
@@ -27,7 +46,17 @@ set_error_handler(function($severity, $message, $file, $line) {
 });
 
 try {
-    require_once __DIR__ . '/database.php';
+    if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+        session_start();
+    }
+
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+    $dbFile = __DIR__ . '/database.php';
+    if (!is_file($dbFile)) {
+        throw new RuntimeException('Required file missing: database.php');
+    }
+    require_once $dbFile;
 
     global $connection1;
     $connection1 = $GLOBALS['connection1'] ?? $connection1;
@@ -43,8 +72,6 @@ try {
         ], JSON_UNESCAPED_UNICODE);
         exit();
     }
-
-    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
     function cleanPhone($phone) {
         $digits = preg_replace('/\D/', '', (string)$phone);
@@ -480,7 +507,8 @@ try {
             'expertise' => $doctor['expertise'],
             'area' => $doctor['area'],
             'phone_number' => $doctor['phone_number'],
-            'email' => $doctor['email']
+            'email' => $doctor['email'],
+            'referral_code' => $doctor['referral_code'] ?? ''
         ] : null,
         'metrics' => [
             'today_consultations' => $todayConsultationCount,
@@ -500,6 +528,12 @@ try {
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (mysqli_sql_exception $e) {
+    if (ob_get_length()) {
+        ob_clean();
+    }
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+    }
     echo json_encode([
         'success' => false,
         'message' => 'Database error: ' . $e->getMessage(),
@@ -509,6 +543,12 @@ try {
         'error_details' => $e->getMessage()
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
+    if (ob_get_length()) {
+        ob_clean();
+    }
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+    }
     echo json_encode([
         'success' => false,
         'message' => 'Server error: ' . $e->getMessage(),
