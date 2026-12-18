@@ -719,6 +719,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const yoeInput = document.getElementById('profileYOE');
     const expertiseInput = document.getElementById('profileExpertise');
     const areaInput = document.getElementById('profileArea');
+    const studiesInput = document.getElementById('profileStudies');
+    const professionInput = document.getElementById('profileProfession');
     const regNoInput = document.getElementById('profileRegNo');
     const hprInput = document.getElementById('profileHPR');
 
@@ -752,6 +754,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (yoeInput && doctor.years_of_experience !== undefined) yoeInput.value = doctor.years_of_experience;
     if (expertiseInput && doctor.expertise !== undefined) expertiseInput.value = doctor.expertise;
     if (areaInput && doctor.area !== undefined) areaInput.value = doctor.area;
+    if (studiesInput && doctor.studies !== undefined) studiesInput.value = doctor.studies || '';
+    if (professionInput && doctor.profession !== undefined) professionInput.value = doctor.profession || '';
     if (regNoInput && doctor.registration_number !== undefined) regNoInput.value = doctor.registration_number;
     if (hprInput && doctor.hpr_registration_number !== undefined) hprInput.value = doctor.hpr_registration_number;
     if (window.OcayurFormGuard) {
@@ -848,6 +852,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const yoeInput = document.getElementById('profileYOE');
       const expertiseInput = document.getElementById('profileExpertise');
       const areaInput = document.getElementById('profileArea');
+      const studiesInput = document.getElementById('profileStudies');
+      const professionInput = document.getElementById('profileProfession');
       const regNoInput = document.getElementById('profileRegNo');
       const hprInput = document.getElementById('profileHPR');
 
@@ -859,6 +865,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const yoe = yoeInput?.value.trim() || '0';
       const expertise = expertiseInput?.value.trim() || '';
       const area = areaInput?.value.trim() || '';
+      const studies = studiesInput?.value.trim() || '';
+      const profession = professionInput?.value.trim() || '';
       const regNo = regNoInput?.value.trim() || '';
       const hpr = hprInput?.value.trim() || '';
 
@@ -909,6 +917,8 @@ document.addEventListener('DOMContentLoaded', () => {
         years_of_experience: parseInt(yoe, 10) || 0,
         expertise: expertise,
         area: area,
+        studies: studies,
+        profession: profession,
         registration_number: regNo,
         hpr_registration_number: hpr
       };
@@ -923,6 +933,8 @@ document.addEventListener('DOMContentLoaded', () => {
         years_of_experience: parseInt(yoe, 10) || 0,
         expertise: expertise,
         area: area,
+        studies: studies,
+        profession: profession,
         registration_number: regNo,
         hpr_registration_number: hpr
       };

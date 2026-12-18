@@ -50,6 +50,8 @@ $email = trim($input['email'] ?? '');
 $yoe = intval($input['yoe'] ?? $input['years_of_experience'] ?? 0);
 $expertise = trim($input['expertise'] ?? '');
 $area = trim($input['area'] ?? '');
+$studies = isset($input['studies']) ? trim((string)$input['studies']) : '';
+$profession = isset($input['profession']) ? trim((string)$input['profession']) : '';
 $regNo = trim($input['registrationNumber'] ?? $input['registration_number'] ?? '');
 $hprRegNo = trim($input['hprRegistrationNumber'] ?? $input['hpr_registration_number'] ?? '');
 
@@ -143,6 +145,12 @@ if (!empty($doctorId)) {
             if (empty($area) && !empty($currDoc['area'])) {
                 $area = $currDoc['area'];
             }
+            if (!isset($input['studies']) && isset($currDoc['studies'])) {
+                $studies = (string)$currDoc['studies'];
+            }
+            if (!isset($input['profession']) && isset($currDoc['profession'])) {
+                $profession = (string)$currDoc['profession'];
+            }
             if (empty($regNo) && !empty($currDoc['registration_number'])) {
                 $regNo = $currDoc['registration_number'];
             }
@@ -153,34 +161,51 @@ if (!empty($doctorId)) {
     }
 
     // 1. Update `doctors` table
-    $updateQuery = "UPDATE `doctors` SET 
-        `full_name` = ?, 
-        `date_of_birth` = ?, 
-        `phone_number` = ?, 
-        `gender` = ?, 
-        `email` = ?, 
-        `years_of_experience` = ?, 
-        `expertise` = ?, 
-        `area` = ?, 
-        `registration_number` = ?, 
-        `hpr_registration_number` = ?
-        WHERE `id` = ?";
+    $hasStudiesCol = false;
+    $studiesChk = @mysqli_query($connection1, "SHOW COLUMNS FROM `doctors` LIKE 'studies'");
+    if ($studiesChk && mysqli_num_rows($studiesChk) > 0) {
+        $hasStudiesCol = true;
+    }
+    $hasProfessionCol = false;
+    $profChk = @mysqli_query($connection1, "SHOW COLUMNS FROM `doctors` LIKE 'profession'");
+    if ($profChk && mysqli_num_rows($profChk) > 0) {
+        $hasProfessionCol = true;
+    }
+
+    $setParts = [
+        '`full_name` = ?',
+        '`date_of_birth` = ?',
+        '`phone_number` = ?',
+        '`gender` = ?',
+        '`email` = ?',
+        '`years_of_experience` = ?',
+        '`expertise` = ?',
+        '`area` = ?',
+        '`registration_number` = ?',
+        '`hpr_registration_number` = ?'
+    ];
+    $bindTypes = 'sssssissss';
+    $bindVals = [$fullName, $formattedDOB, $phone, $gender, $email, $yoe, $expertise, $area, $regNo, $hprRegNo];
+
+    if ($hasStudiesCol) {
+        $setParts[] = '`studies` = ?';
+        $bindTypes .= 's';
+        $bindVals[] = $studies;
+    }
+    if ($hasProfessionCol) {
+        $setParts[] = '`profession` = ?';
+        $bindTypes .= 's';
+        $bindVals[] = $profession;
+    }
+
+    $bindTypes .= 'i';
+    $bindVals[] = $doctorId;
+
+    $updateQuery = "UPDATE `doctors` SET " . implode(', ', $setParts) . " WHERE `id` = ?";
     
     try {
         $stmt = mysqli_prepare($connection1, $updateQuery);
-        mysqli_stmt_bind_param($stmt, "sssssissssi", 
-            $fullName, 
-            $formattedDOB, 
-            $phone, 
-            $gender, 
-            $email, 
-            $yoe, 
-            $expertise, 
-            $area, 
-            $regNo, 
-            $hprRegNo, 
-            $doctorId
-        );
+        mysqli_stmt_bind_param($stmt, $bindTypes, ...$bindVals);
         $executed = mysqli_stmt_execute($stmt);
         mysqli_stmt_close($stmt);
 

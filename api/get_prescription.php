@@ -379,6 +379,8 @@ try {
     $docNameRaw = trim((string)($rxRecord['doctor_name'] ?? ''));
     $docExpertise = '';
     $docArea = '';
+    $docStudies = '';
+    $docProfession = '';
     $docQualification = '';
     $docRegFromTable = '';
 
@@ -412,8 +414,11 @@ try {
         }
         $docExpertise = trim((string)($dRow['expertise'] ?? ''));
         $docArea = trim((string)($dRow['area'] ?? ''));
-        $docQualification = trim((string)($dRow['qualification'] ?? $dRow['qualifications'] ?? $dRow['degree'] ?? ''));
-        $docRegFromTable = trim((string)($dRow['reg_no'] ?? $dRow['registration_no'] ?? ''));
+        $docStudies = trim((string)($dRow['studies'] ?? $dRow['qualification'] ?? $dRow['qualifications'] ?? $dRow['degree'] ?? ''));
+        $docProfession = trim((string)($dRow['profession'] ?? ''));
+        $docQualParts = array_filter([$docStudies, $docProfession], fn($v) => $v !== '');
+        $docQualification = !empty($docQualParts) ? implode(', ', $docQualParts) : $docArea;
+        $docRegFromTable = trim((string)($dRow['registration_number'] ?? $dRow['reg_no'] ?? $dRow['registration_no'] ?? ''));
     }
 
     // Helper to decode JSON fields safely
@@ -477,7 +482,9 @@ try {
         'referral' => $decodeJsonField($rxRecord['referral'] ?? null, $apptJsonFallback['referral'] ?? null),
         'doctor_name' => $rxRecord['doctor_name'] ?? 'Doctor',
         'doctor_specialty' => !empty($rxRecord['doctor_specialty']) ? $rxRecord['doctor_specialty'] : ($docExpertise ?: 'Ayurvedic Medicine'),
-        'doctor_qualification' => $docQualification ?: $docArea,
+        'doctor_studies' => $docStudies ?? '',
+        'doctor_profession' => $docProfession ?? '',
+        'doctor_qualification' => $docQualification ?? '',
         'doctor_reg_no' => !empty($rxRecord['doctor_reg_no']) ? $rxRecord['doctor_reg_no'] : (($apptJsonFallback['doctor_reg_no'] ?? '') ?: $docRegFromTable),
         'digital_signature' => $rxRecord['digital_signature'] ?? ($apptJsonFallback['digital_signature'] ?? ''),
         'include_qr' => isset($rxRecord['include_qr']) ? (bool)$rxRecord['include_qr'] : ($apptJsonFallback['include_qr'] ?? true),
