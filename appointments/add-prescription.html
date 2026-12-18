@@ -393,11 +393,24 @@
 
             <!-- Current Medications (After Past / Chronic Conditions) -->
             <div class="mh-panel current-meds-panel" style="margin-top: 14px;">
-              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
-                <label class="chip-group-label" for="currentMedicationsInput" style="margin-bottom: 0;">Current Medications</label>
-                <span style="font-size: 0.76rem; color: #8E877B;">Ongoing medicines or supplements the patient is currently taking</span>
+              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                <span class="chip-group-label" style="margin-bottom: 0;">Current Medications</span>
+                <span style="font-size: 0.76rem; color: #8E877B;">Add ongoing medicines with status, schedule (e.g. 1-1-1), and meal timing</span>
               </div>
-              <textarea class="form-textarea-control" id="currentMedicationsInput" placeholder="e.g., Metformin 500mg OD, Tab. Ashwagandha 1 BD..." rows="2"></textarea>
+              <datalist id="currentMedDoseSuggestions">
+                <option value="1-0-0">
+                <option value="0-1-0">
+                <option value="0-0-1">
+                <option value="1-1-0">
+                <option value="1-0-1">
+                <option value="1-1-1">
+                <option value="0-1-1">
+                <option value="SOS">
+              </datalist>
+              <div id="currentMedicationsList"></div>
+              <button type="button" class="btn-quick-fill" id="btnAddCurrentMed" style="margin-top: 4px;">
+                + Add Current Medication
+              </button>
             </div>
 
             <!-- Allergies & Lifestyle Side-by-Side -->
@@ -1343,6 +1356,77 @@
       document.getElementById('btnAddMedicalHistory')?.addEventListener('click', () => addMedicalHistoryItem());
 
       // ============================================================
+      // 4b-2. Current Medications Structured Builder
+      // ============================================================
+      const currentMedicationsList = document.getElementById('currentMedicationsList');
+
+      function addCurrentMedicationItem(name = '', status = 'active', dose = '', timing = 'After Meal') {
+        if (!currentMedicationsList) return;
+        const box = document.createElement('div');
+        box.className = 'mh-compact-card cm-item-box';
+
+        const statusVal = (status || 'active').toLowerCase() === 'inactive' ? 'inactive' : 'active';
+        const timingVal = timing || 'After Meal';
+
+        box.innerHTML = `
+          <div class="mh-compact-top">
+            <div class="mh-compact-field" style="flex: 2 1 200px;">
+              <span class="mh-compact-label">Medication Name</span>
+              <input type="text" class="mh-compact-input cm-name" placeholder="e.g. tab syndopa plus 100/25 mg" value="${escapeHtml(name)}">
+            </div>
+            <div class="mh-compact-field" style="flex: 0 0 auto;">
+              <span class="mh-compact-label">Status</span>
+              <input type="hidden" class="cm-status" value="${escapeHtml(statusVal)}">
+              <div class="segmented-pills" data-seg="cm_status">
+                <button type="button" class="seg-pill ${statusVal === 'active' ? 'active' : ''}" data-val="active">Active</button>
+                <button type="button" class="seg-pill ${statusVal === 'inactive' ? 'active' : ''}" data-val="inactive">Inactive</button>
+              </div>
+            </div>
+            <div class="mh-compact-field" style="flex: 1 1 110px;">
+              <span class="mh-compact-label">Schedule</span>
+              <input type="text" class="mh-compact-input cm-dose" list="currentMedDoseSuggestions" placeholder="e.g. 1-1-1" value="${escapeHtml(dose)}">
+            </div>
+            <div class="mh-compact-field" style="flex: 1 1 140px;">
+              <span class="mh-compact-label">Timing</span>
+              <select class="mh-compact-input cm-timing">
+                <option value="Before Meal" ${timingVal === 'Before Meal' ? 'selected' : ''}>Before Meal</option>
+                <option value="After Meal" ${timingVal === 'After Meal' ? 'selected' : ''}>After Meal</option>
+                <option value="With Meal" ${timingVal === 'With Meal' ? 'selected' : ''}>With Meal</option>
+                <option value="Empty Stomach" ${timingVal === 'Empty Stomach' ? 'selected' : ''}>Empty Stomach</option>
+                <option value="At Bedtime" ${timingVal === 'At Bedtime' ? 'selected' : ''}>At Bedtime</option>
+                <option value="SOS" ${timingVal === 'SOS' ? 'selected' : ''}>SOS</option>
+              </select>
+            </div>
+            <button type="button" class="btn-remove-med-row cm-remove-btn" title="Remove current medication" style="margin-bottom: 2px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        `;
+
+        box.querySelectorAll('.segmented-pills').forEach(groupEl => {
+          const hiddenInput = groupEl.previousElementSibling;
+          groupEl.querySelectorAll('.seg-pill').forEach(pill => {
+            pill.addEventListener('click', () => {
+              groupEl.querySelectorAll('.seg-pill').forEach(p => p.classList.remove('active'));
+              pill.classList.add('active');
+              if (hiddenInput) hiddenInput.value = pill.getAttribute('data-val');
+            });
+          });
+        });
+
+        box.querySelector('.cm-remove-btn')?.addEventListener('click', () => {
+          box.remove();
+        });
+
+        currentMedicationsList.appendChild(box);
+      }
+
+      document.getElementById('btnAddCurrentMed')?.addEventListener('click', () => addCurrentMedicationItem());
+
+      // ============================================================
       // 4c. Lab Results Table Builder
       // ============================================================
       const labResultsTableBody = document.getElementById('labResultsTableBody');
@@ -1625,7 +1709,6 @@
       const referDoctorNameInput = document.getElementById('referDoctorName');
       const referSpecialtyInput = document.getElementById('referSpecialty');
       const referNotesInput = document.getElementById('referNotes');
-      const currentMedicationsInput = document.getElementById('currentMedicationsInput');
       const prevRxBar = document.getElementById('prevRxBar');
       const prevRxSelect = document.getElementById('prevRxSelect');
       const btnLoadPrevRx = document.getElementById('btnLoadPrevRx');
@@ -1648,7 +1731,7 @@
           });
           if (medicalHistoryItemsList) medicalHistoryItemsList.innerHTML = '';
           mhCount = 0;
-          if (currentMedicationsInput) currentMedicationsInput.value = '';
+          if (currentMedicationsList) currentMedicationsList.innerHTML = '';
           if (medicalHistoryNotesInput) medicalHistoryNotesInput.value = '';
           if (examinationFindingsInput) examinationFindingsInput.value = '';
           if (doctorNotesInput) doctorNotesInput.value = '';
@@ -1693,8 +1776,24 @@
               );
             });
           }
-          if (currentMedicationsInput && rx.clinical_history.current_medications) {
-            currentMedicationsInput.value = rx.clinical_history.current_medications;
+          if (currentMedicationsList) {
+            const cmData = rx.clinical_history.current_medications;
+            if (Array.isArray(cmData) && cmData.length > 0) {
+              currentMedicationsList.innerHTML = '';
+              cmData.forEach(cm => {
+                if (cm && (cm.name || cm.medication)) {
+                  addCurrentMedicationItem(
+                    cm.name || cm.medication || '',
+                    cm.status || 'active',
+                    cm.dose || cm.frequency || '',
+                    cm.timing || 'After Meal'
+                  );
+                }
+              });
+            } else if (typeof cmData === 'string' && cmData.trim()) {
+              currentMedicationsList.innerHTML = '';
+              addCurrentMedicationItem(cmData.trim(), 'active', '', 'After Meal');
+            }
           }
           if (medicalHistoryNotesInput && rx.clinical_history.notes) {
             medicalHistoryNotesInput.value = rx.clinical_history.notes;
@@ -1994,11 +2093,25 @@
             }
           });
 
+          // Structured Current Medications
+          const currentMedications = [];
+          document.querySelectorAll('.cm-item-box').forEach(box => {
+            const cmName = box.querySelector('.cm-name')?.value.trim() || '';
+            if (cmName) {
+              currentMedications.push({
+                name: cmName,
+                status: box.querySelector('.cm-status')?.value.trim() || 'active',
+                dose: box.querySelector('.cm-dose')?.value.trim() || '',
+                timing: box.querySelector('.cm-timing')?.value.trim() || 'After Meal'
+              });
+            }
+          });
+
           // Clinical History
           const clinicalHistory = {
             past_history: Array.from(selectedChips.past_history),
             history_items: historyItems,
-            current_medications: currentMedicationsInput?.value.trim() || '',
+            current_medications: currentMedications,
             allergies: Array.from(selectedChips.allergies),
             lifestyle: Array.from(selectedChips.lifestyle),
             notes: medicalHistoryNotesInput?.value.trim() || ''
@@ -2015,7 +2128,16 @@
           } else if (clinicalHistory.past_history.length) {
             mhParts.push('History: ' + clinicalHistory.past_history.join(', '));
           }
-          if (clinicalHistory.current_medications) mhParts.push('Current Medications: ' + clinicalHistory.current_medications);
+          if (currentMedications.length) {
+            const formattedCm = currentMedications.map(cm => {
+              const details = [];
+              if (cm.status) details.push(`Status: ${cm.status}`);
+              if (cm.dose) details.push(cm.dose);
+              if (cm.timing) details.push(`Timing: ${cm.timing}`);
+              return details.length ? `${cm.name} (${details.join(', ')})` : cm.name;
+            });
+            mhParts.push('Current Medications : ' + formattedCm.join(' | '));
+          }
           if (clinicalHistory.allergies.length) mhParts.push('Allergies: ' + clinicalHistory.allergies.join(', '));
           if (clinicalHistory.lifestyle.length) mhParts.push('Lifestyle: ' + clinicalHistory.lifestyle.join(', '));
           if (clinicalHistory.notes) mhParts.push(clinicalHistory.notes);
