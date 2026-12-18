@@ -153,14 +153,14 @@ try {
     }
 
     // Doctor Info - dynamically resolve from session, appointment, or doctors table
-    $doctorId = $_SESSION['doctor_id'] ?? $_SESSION['user_id'] ?? ($targetAppt['doctor_id'] ?? 1);
+    $doctorId = $_SESSION['doctor_id'] ?? ($targetAppt['doctor_id'] ?? ($_SESSION['user_id'] ?? 1));
     $doctorName = $_SESSION['doctor_name'] ?? $_SESSION['full_name'] ?? ($targetAppt['doctor_name'] ?? 'Doctor');
     $doctorArea = $_SESSION['doctor_area'] ?? 'Ayurvedic Medicine';
     $doctorPhone = '+91 7896543210';
     $doctorEmail = 'care@ocayur.com';
 
     if ($doctorId > 0) {
-        $dStmt = mysqli_prepare($connection1, "SELECT `full_name`, `expertise`, `area`, `phone_number`, `email` FROM `doctors` WHERE `id` = ? LIMIT 1");
+        $dStmt = mysqli_prepare($connection1, "SELECT `full_name`, `expertise`, `area`, `phone_number`, `email`, `registration_number` FROM `doctors` WHERE `id` = ? LIMIT 1");
         if ($dStmt) {
             mysqli_stmt_bind_param($dStmt, "i", $doctorId);
             mysqli_stmt_execute($dStmt);
@@ -179,6 +179,9 @@ try {
                 }
                 if (!empty($dRow['email'])) {
                     $doctorEmail = $dRow['email'];
+                }
+                if (empty($doctorRegNo) && !empty($dRow['registration_number'])) {
+                    $doctorRegNo = trim((string)$dRow['registration_number']);
                 }
             }
             mysqli_stmt_close($dStmt);

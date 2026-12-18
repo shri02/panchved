@@ -71,9 +71,11 @@ try {
     $appointmentId = intval($rawAppointmentId);
     $prescriptionId = intval($_GET['prescription_id'] ?? 0);
 
+    $apptDoctorId = 0;
+    $apptDoctorName = '';
     // If only appointment_id provided, resolve appointment details & patientId
     if ($appointmentId > 0 || !empty($rawAppointmentId)) {
-        $apQuery = "SELECT `id`, `patient_id`, `patient_name`, `doctor_name` FROM `appointments` WHERE " . ($appointmentId > 0 ? "`id` = ?" : "`appointment_id` = ?") . " LIMIT 1";
+        $apQuery = "SELECT `id`, `patient_id`, `patient_name`, `doctor_id`, `doctor_name` FROM `appointments` WHERE " . ($appointmentId > 0 ? "`id` = ?" : "`appointment_id` = ?") . " LIMIT 1";
         $apStmt = mysqli_prepare($connection1, $apQuery);
         if ($apStmt) {
             if ($appointmentId > 0) {
@@ -85,6 +87,8 @@ try {
             $apRes = mysqli_stmt_get_result($apStmt);
             if ($apRow = mysqli_fetch_assoc($apRes)) {
                 $appointmentId = intval($apRow['id']);
+                $apptDoctorId = intval($apRow['doctor_id'] ?? 0);
+                $apptDoctorName = trim((string)($apRow['doctor_name'] ?? ''));
                 if ($patientId <= 0 && !empty($apRow['patient_id'])) {
                     $patientId = intval($apRow['patient_id']);
                 }
@@ -376,7 +380,10 @@ try {
     $docPhone = $rxRecord['doctor_phone'] ?? '';
     $docEmail = $rxRecord['doctor_email'] ?? '';
     $docId = intval($rxRecord['doctor_id'] ?? 0);
-    $docNameRaw = trim((string)($rxRecord['doctor_name'] ?? ''));
+    if ($docId <= 0 && $apptDoctorId > 0) {
+        $docId = $apptDoctorId;
+    }
+    $docNameRaw = trim((string)($rxRecord['doctor_name'] ?? $apptDoctorName));
     $docExpertise = '';
     $docArea = '';
     $docStudies = '';
@@ -396,9 +403,17 @@ try {
         }
     }
     if (!$dRow && $docNameRaw !== '') {
-        $docStmt = mysqli_prepare($connection1, "SELECT * FROM `doctors` WHERE `full_name` = ? LIMIT 1");
+        $cleanDocName = trim(preg_replace('/^(Dr\.?\s*)+/i', '', $docNameRaw));
+        $docStmt = mysqli_prepare(
+            $connection1,
+            "SELECT * FROM `doctors`
+             WHERE LOWER(TRIM(`full_name`)) = LOWER(?)
+                OR LOWER(TRIM(REPLACE(`full_name`, 'Dr. ', ''))) = LOWER(?)
+                OR LOWER(TRIM(REPLACE(`full_name`, 'Dr ', ''))) = LOWER(?)
+             LIMIT 1"
+        );
         if ($docStmt) {
-            mysqli_stmt_bind_param($docStmt, "s", $docNameRaw);
+            mysqli_stmt_bind_param($docStmt, "sss", $docNameRaw, $cleanDocName, $cleanDocName);
             mysqli_stmt_execute($docStmt);
             $docRes = mysqli_stmt_get_result($docStmt);
             $dRow = mysqli_fetch_assoc($docRes) ?: null;
@@ -485,7 +500,17 @@ try {
         'doctor_studies' => $docStudies ?? '',
         'doctor_profession' => $docProfession ?? '',
         'doctor_qualification' => $docQualification ?? '',
-        'doctor_reg_no' => !empty($rxRecord['doctor_reg_no']) ? $rxRecord['doctor_reg_no'] : (($apptJsonFallback['doctor_reg_no'] ?? '') ?: $docRegFromTable),
+        'doctor_reg_no' => (function () use ($rxRecord, $apptJsonFallback, $docRegFromTable) {
+            $rxReg = trim((string)($rxRecord['doctor_reg_no'] ?? ''));
+            if ($rxReg !== '' && $rxReg !== '-' && $rxReg !== '--') {
+                return $rxReg;
+            }
+            $fbReg = trim((string)($apptJsonFallback['doctor_reg_no'] ?? ''));
+            if ($fbReg !== '' && $fbReg !== '-' && $fbReg !== '--') {
+                return $fbReg;
+            }
+            return $docRegFromTable;
+        })(),
         'digital_signature' => $rxRecord['digital_signature'] ?? ($apptJsonFallback['digital_signature'] ?? ''),
         'include_qr' => isset($rxRecord['include_qr']) ? (bool)$rxRecord['include_qr'] : ($apptJsonFallback['include_qr'] ?? true),
         'doctor_phone' => $docPhone ?: '+91 7896543210',
