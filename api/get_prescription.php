@@ -501,6 +501,9 @@ try {
         'doctor_profession' => $docProfession ?? '',
         'doctor_qualification' => $docQualification ?? '',
         'doctor_reg_no' => (function () use ($rxRecord, $apptJsonFallback, $docRegFromTable) {
+            if ($docRegFromTable !== '' && $docRegFromTable !== '-' && $docRegFromTable !== '--') {
+                return $docRegFromTable;
+            }
             $rxReg = trim((string)($rxRecord['doctor_reg_no'] ?? ''));
             if ($rxReg !== '' && $rxReg !== '-' && $rxReg !== '--') {
                 return $rxReg;
@@ -509,7 +512,7 @@ try {
             if ($fbReg !== '' && $fbReg !== '-' && $fbReg !== '--') {
                 return $fbReg;
             }
-            return $docRegFromTable;
+            return '';
         })(),
         'digital_signature' => $rxRecord['digital_signature'] ?? ($apptJsonFallback['digital_signature'] ?? ''),
         'include_qr' => isset($rxRecord['include_qr']) ? (bool)$rxRecord['include_qr'] : ($apptJsonFallback['include_qr'] ?? true),
