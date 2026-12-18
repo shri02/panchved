@@ -1145,3 +1145,63 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Previous Prescription Auto-Fill Bar
+   ========================================================================== */
+.rx-prev-rx-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  background: #faf6ee;
+  border: 1px solid #e4dac9;
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+}
+
+.rx-prev-rx-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rx-prev-rx-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #723f1e;
+}
+
+.rx-prev-rx-hint {
+  font-size: 0.78rem;
+  color: #6e675c;
+}
+
+.rx-prev-rx-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+}
+
+.rx-prev-rx-select {
+  min-width: 240px;
+  max-width: 420px;
+  flex: 1 1 240px;
+  background: #ffffff;
+}
+
+@media (max-width: 768px) {
+  .rx-prev-rx-controls {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .rx-prev-rx-select {
+    max-width: 100%;
+    width: 100%;
+  }
+}

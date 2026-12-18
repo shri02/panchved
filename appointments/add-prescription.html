@@ -217,6 +217,20 @@
           </div>
         </div>
 
+        <!-- Copy from Previous Prescription Bar -->
+        <div class="rx-prev-rx-bar" id="prevRxBar" style="display: none;">
+          <div class="rx-prev-rx-info">
+            <span class="rx-prev-rx-label">Copy from Previous Prescription</span>
+            <span class="rx-prev-rx-hint">Auto-fill this form from an earlier visit and adjust details as needed</span>
+          </div>
+          <div class="rx-prev-rx-controls">
+            <select id="prevRxSelect" class="form-select-control rx-prev-rx-select" aria-label="Select previous prescription to auto-fill">
+              <option value="">-- Select a previous prescription --</option>
+            </select>
+            <button type="button" class="btn-quick-fill" id="btnLoadPrevRx" disabled>Auto-Fill Form</button>
+          </div>
+        </div>
+
         <!-- Form Stack -->
         <form class="prescription-form-container" id="prescriptionForm" onsubmit="return false;">
 
@@ -375,6 +389,15 @@
               <button type="button" class="btn-quick-fill" id="btnAddMedicalHistory" style="margin-top: 2px;">
                 + Add Blank Condition Row
               </button>
+            </div>
+
+            <!-- Current Medications (After Past / Chronic Conditions) -->
+            <div class="mh-panel current-meds-panel" style="margin-top: 14px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+                <label class="chip-group-label" for="currentMedicationsInput" style="margin-bottom: 0;">Current Medications</label>
+                <span style="font-size: 0.76rem; color: #8E877B;">Ongoing medicines or supplements the patient is currently taking</span>
+              </div>
+              <textarea class="form-textarea-control" id="currentMedicationsInput" placeholder="e.g., Metformin 500mg OD, Tab. Ashwagandha 1 BD..." rows="2"></textarea>
             </div>
 
             <!-- Allergies & Lifestyle Side-by-Side -->
@@ -1602,6 +1625,244 @@
       const referDoctorNameInput = document.getElementById('referDoctorName');
       const referSpecialtyInput = document.getElementById('referSpecialty');
       const referNotesInput = document.getElementById('referNotes');
+      const currentMedicationsInput = document.getElementById('currentMedicationsInput');
+      const prevRxBar = document.getElementById('prevRxBar');
+      const prevRxSelect = document.getElementById('prevRxSelect');
+      const btnLoadPrevRx = document.getElementById('btnLoadPrevRx');
+
+      function populateFormFromPrescription(rx, { isTemplateCopy = false } = {}) {
+        if (!rx) return;
+
+        if (!isTemplateCopy) {
+          document.title = 'Ocayur - Edit Prescription';
+          if (pageTitleEl) pageTitleEl.textContent = 'Edit Prescription';
+          if (welcomeSubEl) welcomeSubEl.textContent = `Update prescription details for ${rx.patient_name || 'Patient'}${appointmentId ? ' (Consultation: ' + appointmentId + ')' : ''}`;
+          if (btnSubmitPrescription) btnSubmitPrescription.textContent = 'Update Prescription';
+        } else {
+          // Reset dynamic chip groups & lists before copying from previous prescription
+          ['past_history', 'allergies', 'lifestyle', 'exam_findings', 'investigations', 'procedures', 'advice'].forEach(grp => {
+            if (selectedChips[grp]) {
+              selectedChips[grp].clear();
+              renderChipGroup(grp);
+            }
+          });
+          if (medicalHistoryItemsList) medicalHistoryItemsList.innerHTML = '';
+          mhCount = 0;
+          if (currentMedicationsInput) currentMedicationsInput.value = '';
+          if (medicalHistoryNotesInput) medicalHistoryNotesInput.value = '';
+          if (examinationFindingsInput) examinationFindingsInput.value = '';
+          if (doctorNotesInput) doctorNotesInput.value = '';
+          if (followUpDateInput) followUpDateInput.value = '';
+          if (followUpNotesInput) followUpNotesInput.value = '';
+          if (referDoctorNameInput) referDoctorNameInput.value = '';
+          if (referSpecialtyInput) referSpecialtyInput.value = '';
+          if (referNotesInput) referNotesInput.value = '';
+          if (labResultsTableBody) labResultsTableBody.innerHTML = '';
+        }
+
+        // Vitals
+        if (rx.vitals && typeof rx.vitals === 'object') {
+          if (vitalBP && rx.vitals.bp) vitalBP.value = rx.vitals.bp;
+          if (vitalPulse && rx.vitals.pulse) vitalPulse.value = rx.vitals.pulse;
+          if (vitalTemp && rx.vitals.temp) vitalTemp.value = rx.vitals.temp;
+          if (vitalSpo2 && rx.vitals.spo2) vitalSpo2.value = rx.vitals.spo2;
+          if (vitalWeight && rx.vitals.weight) vitalWeight.value = rx.vitals.weight;
+          if (vitalHeight && rx.vitals.height) vitalHeight.value = rx.vitals.height;
+          if (vitalBMI && rx.vitals.bmi) vitalBMI.value = rx.vitals.bmi;
+          if (vitalRBS && rx.vitals.rbs) vitalRBS.value = rx.vitals.rbs;
+        }
+
+        // Clinical history chips, current medications & structured items
+        if (rx.clinical_history && typeof rx.clinical_history === 'object') {
+          ['past_history', 'allergies', 'lifestyle'].forEach(grp => {
+            if (Array.isArray(rx.clinical_history[grp])) {
+              rx.clinical_history[grp].forEach(item => selectedChips[grp].add(item));
+              renderChipGroup(grp);
+            }
+          });
+          if (Array.isArray(rx.clinical_history.history_items) && rx.clinical_history.history_items.length > 0) {
+            if (medicalHistoryItemsList) medicalHistoryItemsList.innerHTML = '';
+            mhCount = 0;
+            rx.clinical_history.history_items.forEach(item => {
+              addMedicalHistoryItem(
+                item.condition || '',
+                item.duration || '',
+                item.status || 'Active',
+                item.severity || 'Moderate',
+                item.notes || ''
+              );
+            });
+          }
+          if (currentMedicationsInput && rx.clinical_history.current_medications) {
+            currentMedicationsInput.value = rx.clinical_history.current_medications;
+          }
+          if (medicalHistoryNotesInput && rx.clinical_history.notes) {
+            medicalHistoryNotesInput.value = rx.clinical_history.notes;
+          }
+        } else if (medicalHistoryNotesInput && rx.medical_history && rx.medical_history !== 'None recorded') {
+          medicalHistoryNotesInput.value = rx.medical_history;
+        }
+
+        // Diagnosis (single or multiple rows)
+        if (Array.isArray(rx.diagnoses) && rx.diagnoses.length > 0) {
+          const first = rx.diagnoses[0];
+          if (diagnosisNameInput) diagnosisNameInput.value = first.diagnosis || '';
+          if (diagnosisDurationInput) diagnosisDurationInput.value = first.duration || '';
+          if (diagnosisTypeInput) diagnosisTypeInput.value = first.type || 'Provisional';
+          if (diagnosisList) {
+            diagnosisList.querySelectorAll('.diagnosis-row-item:not(:first-child)').forEach(el => el.remove());
+            rx.diagnoses.slice(1).forEach(d => addDiagnosisRow(d.diagnosis || '', d.duration || '', d.type || 'Provisional'));
+          }
+        } else {
+          if (diagnosisNameInput && rx.diagnosis) diagnosisNameInput.value = rx.diagnosis;
+          if (diagnosisDurationInput && rx.diagnosis_duration) diagnosisDurationInput.value = rx.diagnosis_duration;
+          if (diagnosisTypeInput && rx.diagnosis_type) diagnosisTypeInput.value = rx.diagnosis_type;
+        }
+
+        // Prakurti Analysis & Physical Examinations
+        if (prakurtiAnalysisInput && rx.prakurti_analysis) {
+          loadPrakurtiIntoEditor(rx.prakurti_analysis);
+        }
+
+        // Exam findings
+        if (Array.isArray(rx.exam_findings_tags)) {
+          rx.exam_findings_tags.forEach(t => selectedChips.exam_findings.add(t));
+          renderChipGroup('exam_findings');
+        }
+        if (examinationFindingsInput && rx.examination_findings && rx.examination_findings !== 'None recorded') {
+          examinationFindingsInput.value = rx.examination_findings;
+        }
+
+        // Investigations, Procedures, Advice
+        if (Array.isArray(rx.investigations)) {
+          rx.investigations.forEach(t => selectedChips.investigations.add(t));
+          renderChipGroup('investigations');
+        }
+        if (Array.isArray(rx.procedures)) {
+          rx.procedures.forEach(t => selectedChips.procedures.add(t));
+          renderChipGroup('procedures');
+        }
+        if (Array.isArray(rx.advice)) {
+          rx.advice.forEach(t => selectedChips.advice.add(t));
+          renderChipGroup('advice');
+        }
+
+        if (doctorNotesInput && rx.notes) doctorNotesInput.value = rx.notes;
+
+        // Follow-up, Referral & Sign-off
+        if (followUpDateInput && rx.follow_up_date) followUpDateInput.value = rx.follow_up_date;
+        if (followUpNotesInput && rx.follow_up_notes) followUpNotesInput.value = rx.follow_up_notes;
+        if (doctorRegNoInput && rx.doctor_reg_no) doctorRegNoInput.value = rx.doctor_reg_no;
+        if (digitalSigInput && rx.digital_signature) digitalSigInput.value = rx.digital_signature;
+        if (includeQrCheckbox && rx.include_qr !== undefined) includeQrCheckbox.checked = !!rx.include_qr;
+        if (rx.referral && typeof rx.referral === 'object') {
+          if (referDoctorNameInput && rx.referral.doctor) referDoctorNameInput.value = rx.referral.doctor;
+          if (referSpecialtyInput && rx.referral.specialty) referSpecialtyInput.value = rx.referral.specialty;
+          if (referNotesInput && rx.referral.notes) referNotesInput.value = rx.referral.notes;
+        }
+
+        // Prefill Lab Results
+        if (Array.isArray(rx.lab_results) && rx.lab_results.length > 0 && labResultsTableBody) {
+          labResultsTableBody.innerHTML = '';
+          rx.lab_results.forEach(lr => {
+            if (lr.test) {
+              addLabResultRow(lr.test || '', lr.result || '', lr.status || '', lr.notes || '');
+            }
+          });
+        }
+
+        // Prefill symptoms
+        let syms = rx.symptoms;
+        if (typeof syms === 'string') {
+          try { syms = JSON.parse(syms); } catch (_) {}
+        }
+        if (Array.isArray(syms) && syms.length > 0) {
+          symptomsList.innerHTML = '';
+          symptomCount = 0;
+          syms.forEach(s => {
+            const sName = typeof s === 'string' ? s : (s.symptom || s.name || '');
+            const sSev = typeof s === 'object' ? (s.severity || 'Moderate') : 'Moderate';
+            const sSince = typeof s === 'object' ? (s.since || s.duration || '') : '';
+            const sNotes = typeof s === 'object' ? (s.notes || '') : '';
+            addSymptomBox(sName, sSev, sSince, sNotes);
+          });
+        }
+
+        // Prefill medications
+        if (Array.isArray(rx.medications) && rx.medications.length > 0) {
+          medicationTableBody.innerHTML = '';
+          rx.medications.forEach(m => {
+            const mName = m.medication || m.name || '';
+            if (mName) {
+              addMedicationRow(
+                mName,
+                m.form || '',
+                m.dose || '',
+                m.frequency || '',
+                m.timing || '',
+                m.duration || '',
+                m.remarks || ''
+              );
+            }
+          });
+        }
+      }
+
+      function populatePreviousPrescriptionsDropdown(list, currentRxId = 0) {
+        if (!prevRxBar || !prevRxSelect || !Array.isArray(list)) return;
+        const choices = list.filter(p => Number(p.id) !== Number(currentRxId));
+        if (choices.length === 0) {
+          prevRxBar.style.display = 'none';
+          return;
+        }
+        prevRxSelect.innerHTML = '<option value="">-- Select a previous prescription --</option>';
+        choices.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          const docText = p.doctor_name ? ` • Dr. ${p.doctor_name}` : '';
+          opt.textContent = `${p.prescription_code || ('RX-' + p.id)} — ${p.date || '--'} (${p.diagnosis || 'General Consultation'})${docText}`;
+          prevRxSelect.appendChild(opt);
+        });
+        prevRxBar.style.display = 'flex';
+      }
+
+      if (prevRxSelect && btnLoadPrevRx) {
+        prevRxSelect.addEventListener('change', () => {
+          btnLoadPrevRx.disabled = !prevRxSelect.value;
+        });
+
+        btnLoadPrevRx.addEventListener('click', async () => {
+          const selectedRxId = prevRxSelect.value;
+          if (!selectedRxId) return;
+          const origText = btnLoadPrevRx.textContent;
+          btnLoadPrevRx.disabled = true;
+          btnLoadPrevRx.textContent = 'Loading...';
+          try {
+            const url = `../api/get_prescription.php?prescription_id=${encodeURIComponent(selectedRxId)}&patient_id=${encodeURIComponent(patientId || '')}`;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('Failed to fetch previous prescription.');
+            const data = await res.json();
+            if (data && data.prescription) {
+              populateFormFromPrescription(data.prescription, { isTemplateCopy: true });
+              const toastTextEl = toast?.querySelector('.toast-text') || toast;
+              if (toast && toastTextEl) {
+                const selectedLabel = prevRxSelect.options[prevRxSelect.selectedIndex]?.textContent || 'previous prescription';
+                if (toast.querySelector('.toast-text')) {
+                  toast.querySelector('.toast-text').textContent = `Auto-filled from ${selectedLabel}. Review and adjust before saving.`;
+                }
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 3500);
+              }
+            }
+          } catch (err) {
+            console.error('Error auto-filling previous prescription:', err);
+            alert('Could not load the selected prescription. Please try again.');
+          } finally {
+            btnLoadPrevRx.textContent = origText;
+            btnLoadPrevRx.disabled = !prevRxSelect.value;
+          }
+        });
+      }
 
       async function loadExistingPrescription() {
         const queryTarget = appointmentDbId || appointmentId;
@@ -1661,157 +1922,13 @@
             }
           }
 
+          if (Array.isArray(data.prescriptions_list)) {
+            const currentRxId = (data.has_prescriptions && data.prescription) ? (data.prescription.id || 0) : 0;
+            populatePreviousPrescriptionsDropdown(data.prescriptions_list, currentRxId);
+          }
+
           if (data && data.has_prescriptions && data.prescription) {
-            const rx = data.prescription;
-
-            document.title = 'Ocayur - Edit Prescription';
-            if (pageTitleEl) pageTitleEl.textContent = 'Edit Prescription';
-            if (welcomeSubEl) welcomeSubEl.textContent = `Update prescription details for ${rx.patient_name || 'Patient'}${appointmentId ? ' (Consultation: ' + appointmentId + ')' : ''}`;
-            if (btnSubmitPrescription) btnSubmitPrescription.textContent = 'Update Prescription';
-
-            // Vitals
-            if (rx.vitals && typeof rx.vitals === 'object') {
-              if (vitalBP && rx.vitals.bp) vitalBP.value = rx.vitals.bp;
-              if (vitalPulse && rx.vitals.pulse) vitalPulse.value = rx.vitals.pulse;
-              if (vitalTemp && rx.vitals.temp) vitalTemp.value = rx.vitals.temp;
-              if (vitalSpo2 && rx.vitals.spo2) vitalSpo2.value = rx.vitals.spo2;
-              if (vitalWeight && rx.vitals.weight) vitalWeight.value = rx.vitals.weight;
-              if (vitalHeight && rx.vitals.height) vitalHeight.value = rx.vitals.height;
-              if (vitalBMI && rx.vitals.bmi) vitalBMI.value = rx.vitals.bmi;
-              if (vitalRBS && rx.vitals.rbs) vitalRBS.value = rx.vitals.rbs;
-            }
-
-            // Clinical history chips & structured items
-            if (rx.clinical_history && typeof rx.clinical_history === 'object') {
-              ['past_history', 'allergies', 'lifestyle'].forEach(grp => {
-                if (Array.isArray(rx.clinical_history[grp])) {
-                  rx.clinical_history[grp].forEach(item => selectedChips[grp].add(item));
-                  renderChipGroup(grp);
-                }
-              });
-              if (Array.isArray(rx.clinical_history.history_items) && rx.clinical_history.history_items.length > 0) {
-                if (medicalHistoryItemsList) medicalHistoryItemsList.innerHTML = '';
-                mhCount = 0;
-                rx.clinical_history.history_items.forEach(item => {
-                  addMedicalHistoryItem(
-                    item.condition || '',
-                    item.duration || '',
-                    item.status || 'Active',
-                    item.severity || 'Moderate',
-                    item.notes || ''
-                  );
-                });
-              }
-              if (medicalHistoryNotesInput && rx.clinical_history.notes) {
-                medicalHistoryNotesInput.value = rx.clinical_history.notes;
-              }
-            } else if (medicalHistoryNotesInput && rx.medical_history && rx.medical_history !== 'None recorded') {
-              medicalHistoryNotesInput.value = rx.medical_history;
-            }
-
-            // Diagnosis (single or multiple rows)
-            if (Array.isArray(rx.diagnoses) && rx.diagnoses.length > 0) {
-              const first = rx.diagnoses[0];
-              if (diagnosisNameInput) diagnosisNameInput.value = first.diagnosis || '';
-              if (diagnosisDurationInput) diagnosisDurationInput.value = first.duration || '';
-              if (diagnosisTypeInput) diagnosisTypeInput.value = first.type || 'Provisional';
-              if (diagnosisList) {
-                diagnosisList.querySelectorAll('.diagnosis-row-item:not(:first-child)').forEach(el => el.remove());
-                rx.diagnoses.slice(1).forEach(d => addDiagnosisRow(d.diagnosis || '', d.duration || '', d.type || 'Provisional'));
-              }
-            } else {
-              if (diagnosisNameInput && rx.diagnosis) diagnosisNameInput.value = rx.diagnosis;
-              if (diagnosisDurationInput && rx.diagnosis_duration) diagnosisDurationInput.value = rx.diagnosis_duration;
-              if (diagnosisTypeInput && rx.diagnosis_type) diagnosisTypeInput.value = rx.diagnosis_type;
-            }
-
-            // Prakurti Analysis & Physical Examinations
-            if (prakurtiAnalysisInput && rx.prakurti_analysis) {
-              loadPrakurtiIntoEditor(rx.prakurti_analysis);
-            }
-
-            // Exam findings
-            if (Array.isArray(rx.exam_findings_tags)) {
-              rx.exam_findings_tags.forEach(t => selectedChips.exam_findings.add(t));
-              renderChipGroup('exam_findings');
-            }
-            if (examinationFindingsInput && rx.examination_findings && rx.examination_findings !== 'None recorded') {
-              examinationFindingsInput.value = rx.examination_findings;
-            }
-
-            // Investigations, Procedures, Advice
-            if (Array.isArray(rx.investigations)) {
-              rx.investigations.forEach(t => selectedChips.investigations.add(t));
-              renderChipGroup('investigations');
-            }
-            if (Array.isArray(rx.procedures)) {
-              rx.procedures.forEach(t => selectedChips.procedures.add(t));
-              renderChipGroup('procedures');
-            }
-            if (Array.isArray(rx.advice)) {
-              rx.advice.forEach(t => selectedChips.advice.add(t));
-              renderChipGroup('advice');
-            }
-
-            if (doctorNotesInput && rx.notes) doctorNotesInput.value = rx.notes;
-
-            // Follow-up, Referral & Sign-off
-            if (followUpDateInput && rx.follow_up_date) followUpDateInput.value = rx.follow_up_date;
-            if (followUpNotesInput && rx.follow_up_notes) followUpNotesInput.value = rx.follow_up_notes;
-            if (doctorRegNoInput && rx.doctor_reg_no) doctorRegNoInput.value = rx.doctor_reg_no;
-            if (digitalSigInput && rx.digital_signature) digitalSigInput.value = rx.digital_signature;
-            if (includeQrCheckbox && rx.include_qr !== undefined) includeQrCheckbox.checked = !!rx.include_qr;
-            if (rx.referral && typeof rx.referral === 'object') {
-              if (referDoctorNameInput && rx.referral.doctor) referDoctorNameInput.value = rx.referral.doctor;
-              if (referSpecialtyInput && rx.referral.specialty) referSpecialtyInput.value = rx.referral.specialty;
-              if (referNotesInput && rx.referral.notes) referNotesInput.value = rx.referral.notes;
-            }
-
-            // Prefill Lab Results
-            if (Array.isArray(rx.lab_results) && rx.lab_results.length > 0 && labResultsTableBody) {
-              labResultsTableBody.innerHTML = '';
-              rx.lab_results.forEach(lr => {
-                if (lr.test) {
-                  addLabResultRow(lr.test || '', lr.result || '', lr.status || '', lr.notes || '');
-                }
-              });
-            }
-
-            // Prefill symptoms
-            let syms = rx.symptoms;
-            if (typeof syms === 'string') {
-              try { syms = JSON.parse(syms); } catch (_) {}
-            }
-            if (Array.isArray(syms) && syms.length > 0) {
-              symptomsList.innerHTML = '';
-              symptomCount = 0;
-              syms.forEach(s => {
-                const sName = typeof s === 'string' ? s : (s.symptom || s.name || '');
-                const sSev = typeof s === 'object' ? (s.severity || 'Moderate') : 'Moderate';
-                const sSince = typeof s === 'object' ? (s.since || s.duration || '') : '';
-                const sNotes = typeof s === 'object' ? (s.notes || '') : '';
-                addSymptomBox(sName, sSev, sSince, sNotes);
-              });
-            }
-
-            // Prefill medications
-            if (Array.isArray(rx.medications) && rx.medications.length > 0) {
-              medicationTableBody.innerHTML = '';
-              rx.medications.forEach(m => {
-                const mName = m.medication || m.name || '';
-                if (mName) {
-                  addMedicationRow(
-                    mName,
-                    m.form || '',
-                    m.dose || '',
-                    m.frequency || '',
-                    m.timing || '',
-                    m.duration || '',
-                    m.remarks || ''
-                  );
-                }
-              });
-            }
+            populateFormFromPrescription(data.prescription, { isTemplateCopy: false });
           }
         } catch (err) {
           console.warn('Could not load existing prescription:', err);
@@ -1881,6 +1998,7 @@
           const clinicalHistory = {
             past_history: Array.from(selectedChips.past_history),
             history_items: historyItems,
+            current_medications: currentMedicationsInput?.value.trim() || '',
             allergies: Array.from(selectedChips.allergies),
             lifestyle: Array.from(selectedChips.lifestyle),
             notes: medicalHistoryNotesInput?.value.trim() || ''
@@ -1897,6 +2015,7 @@
           } else if (clinicalHistory.past_history.length) {
             mhParts.push('History: ' + clinicalHistory.past_history.join(', '));
           }
+          if (clinicalHistory.current_medications) mhParts.push('Current Medications: ' + clinicalHistory.current_medications);
           if (clinicalHistory.allergies.length) mhParts.push('Allergies: ' + clinicalHistory.allergies.join(', '));
           if (clinicalHistory.lifestyle.length) mhParts.push('Lifestyle: ' + clinicalHistory.lifestyle.join(', '));
           if (clinicalHistory.notes) mhParts.push(clinicalHistory.notes);

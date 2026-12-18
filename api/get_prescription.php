@@ -4,6 +4,29 @@
  * Fetches structured prescription details dynamically from MySQL database
  */
 
+ob_start();
+
+register_shutdown_function(function () {
+    $err = error_get_last();
+    if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        if (ob_get_length()) {
+            ob_clean();
+        }
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=utf-8');
+        }
+        http_response_code(500);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Fatal server error.',
+            'error_type' => 'fatal_error',
+            'error_code' => $err['type'],
+            'sqlstate' => null,
+            'error_details' => $err['message'] . ' in ' . $err['file'] . ':' . $err['line']
+        ], JSON_UNESCAPED_UNICODE);
+    }
+});
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, OPTIONS');
@@ -14,22 +37,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
     exit();
 }
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-// Convert PHP warnings and notices to ErrorException so they don't corrupt JSON output
-set_error_handler(function($severity, $message, $file, $line) {
-    if (!(error_reporting() & $severity)) {
-        return false;
-    }
-    throw new ErrorException($message, 0, $severity, $file, $line);
-});
-
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-
 try {
-    require_once __DIR__ . '/database.php';
+    // Convert PHP warnings and notices to ErrorException so they don't corrupt JSON output
+    set_error_handler(function($severity, $message, $file, $line) {
+        if (!(error_reporting() & $severity)) {
+            return false;
+        }
+        throw new ErrorException($message, 0, $severity, $file, $line);
+    });
+
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+    $dbFile = __DIR__ . '/database.php';
+    if (!is_file($dbFile)) {
+        throw new RuntimeException('Required database configuration file not found.');
+    }
+    require_once $dbFile;
 
     if (!isset($connection1) || !$connection1) {
         echo json_encode([
@@ -300,10 +327,10 @@ try {
             'success' => true,
             'has_prescriptions' => false,
             'prescription' => null,
-            'prescriptions_list' => [],
+            'prescriptions_list' => $allPrescriptions,
             'patient_info' => $patientInfo,
             'message' => 'No prescriptions have been issued for this patient yet.'
-        ]);
+        ], JSON_UNESCAPED_UNICODE);
         exit();
     }
 
@@ -433,6 +460,12 @@ try {
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (mysqli_sql_exception $e) {
+    if (ob_get_length()) {
+        ob_clean();
+    }
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+    }
     http_response_code(500);
     echo json_encode([
         'success' => false,
@@ -445,12 +478,19 @@ try {
         'line' => $e->getLine()
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
+    if (ob_get_length()) {
+        ob_clean();
+    }
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+    }
     http_response_code(500);
     echo json_encode([
         'success' => false,
         'message' => 'Server Error: ' . $e->getMessage(),
         'error_type' => get_class($e),
         'error_code' => $e->getCode(),
+        'sqlstate' => null,
         'error_details' => $e->getMessage(),
         'file' => basename($e->getFile()),
         'line' => $e->getLine()
