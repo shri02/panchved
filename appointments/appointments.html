@@ -80,40 +80,81 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding-bottom: 14px;
+      gap: 20px;
+      background: #fdf6f2;
+      padding: 18px 22px;
+      border-radius: 10px;
       border-bottom: 2px solid #723F1E;
       margin-bottom: 14px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .rx-header-doctor {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .rx-header-doc-name {
+      margin: 0;
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #225c6f;
+      text-transform: uppercase;
+      line-height: 1.15;
+    }
+    .rx-header-doc-spec {
+      margin: 2px 0 0;
+      font-size: 0.84rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #1e3a46;
+      text-transform: uppercase;
+    }
+    .rx-header-doc-reg,
+    .rx-header-doc-qual {
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      color: #1e3a46;
+      text-transform: uppercase;
     }
     .rx-logo-img {
-      height: 44px;
+      height: 76px;
       width: auto;
-    }
-    .rx-document-title {
-      font-size: 1.35rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      color: #723F1E;
-      margin: 0;
-    }
-    .rx-date-time-stamp {
-      text-align: right;
-      font-size: 0.85rem;
-      color: #475569;
-    }
-    .rx-date-time-stamp p {
-      margin: 0;
+      flex-shrink: 0;
     }
     .rx-patient-info-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 18px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 18px;
       background: #faf6ee;
       border: 1px solid #ece5d9;
       border-radius: 8px;
       padding: 10px 14px;
       font-size: 0.9rem;
       margin-bottom: 10px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .rx-patient-info-left {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+    .rx-date-time-stamp {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.84rem;
+      color: #475569;
+    }
+    .rx-date-time-stamp p {
+      margin: 0;
     }
     .rx-clinical-section,
     .rx-findings-section {
@@ -1365,18 +1406,25 @@
       </div>
 
       <header class="prescription-top-header">
-        <img src="../assets/logo.svg" alt="Ocayur Logo" class="rx-logo-img" />
-        <h2 class="rx-document-title">PRESCRIPTION</h2>
-        <div class="rx-date-time-stamp">
-          <p id="apptRxDate">--</p>
-          <p id="apptRxTime">--</p>
+        <div class="rx-header-doctor">
+          <h2 class="rx-header-doc-name" id="apptRxDoctorName">DOCTOR</h2>
+          <p class="rx-header-doc-spec" id="apptRxDoctorSpec">AYURVEDIC MEDICINE</p>
+          <p class="rx-header-doc-reg" id="apptRxDoctorRegNo" style="display: none;"></p>
+          <p class="rx-header-doc-qual" id="apptRxDoctorQual" style="display: none;"></p>
         </div>
+        <img src="../assets/logo.svg" alt="Ocayur Logo" class="rx-logo-img" />
       </header>
 
       <div class="rx-patient-info-row">
-        <span>Patient Name : <strong id="apptRxPatientName">--</strong></span>
-        <span>Gender : <strong id="apptRxGender">--</strong></span>
-        <span>Age : <strong id="apptRxAge">--</strong></span>
+        <div class="rx-patient-info-left">
+          <span>Patient Name : <strong id="apptRxPatientName">--</strong></span>
+          <span>Gender : <strong id="apptRxGender">--</strong></span>
+          <span>Age : <strong id="apptRxAge">--</strong></span>
+        </div>
+        <div class="rx-date-time-stamp">
+          <p>Date: <strong id="apptRxDate">--</strong></p>
+          <p>Time: <strong id="apptRxTime">--</strong></p>
+        </div>
       </div>
 
       <div id="apptRxVitalsStrip" style="display: none; background: #faf6ee; border: 1px solid #ece5d9; border-radius: 8px; padding: 10px 14px; margin: 10px 0 4px; font-size: 13px; color: #25231f; flex-wrap: wrap; gap: 14px;"></div>
@@ -1403,11 +1451,8 @@
 
       <footer class="rx-footer-row">
         <div class="rx-doctor-referral">
-          <span class="ref-label">Prescribed By:</span>
-          <span class="ref-doctor" id="apptRxDoctorName">--</span>
-          <span id="apptRxDoctorSpec" style="font-size: 0.8rem; color: #64748b;">Ayurvedic Medicine</span>
-          <span id="apptRxDoctorRegNo" style="display: none; font-size: 0.78rem; color: #64748b;"></span>
-          <span id="apptRxDigitalSign" style="display: none; font-size: 0.78rem; font-style: italic; color: #484831;"></span>
+          <span class="ref-label">Authorized Signature:</span>
+          <span id="apptRxDigitalSign" style="font-size: 0.9rem; font-weight: 600; font-style: italic; color: #484831;">--</span>
         </div>
         <div style="font-size: 0.82rem; color: #475569;">
           <span id="apptRxContactText">+91 7896543210 &nbsp;|&nbsp; care@ocayur.com</span>
@@ -1559,8 +1604,17 @@
         }
         document.getElementById('apptRxFindings').textContent = rx.examination_findings || 'None recorded';
         document.getElementById('apptRxNotes').textContent = rx.notes || '--';
-        document.getElementById('apptRxDoctorName').textContent = rx.doctor_name || 'Doctor';
-        document.getElementById('apptRxDoctorSpec').textContent = rx.doctor_specialty || 'Ayurvedic Medicine';
+        document.getElementById('apptRxDoctorName').textContent = (rx.doctor_name || 'Doctor').toUpperCase();
+        document.getElementById('apptRxDoctorSpec').textContent = (rx.doctor_specialty || 'Ayurvedic Medicine').toUpperCase();
+        const qualEl = document.getElementById('apptRxDoctorQual');
+        if (qualEl) {
+          if (rx.doctor_qualification) {
+            qualEl.textContent = String(rx.doctor_qualification).toUpperCase();
+            qualEl.style.display = 'block';
+          } else {
+            qualEl.style.display = 'none';
+          }
+        }
         document.getElementById('apptRxContactText').innerHTML = `${escApptRx(rx.doctor_phone || '+91 7896543210')} &nbsp;|&nbsp; ${escApptRx(rx.doctor_email || 'care@ocayur.com')}`;
 
         // Vitals
@@ -1631,7 +1685,7 @@
 
         const regEl = document.getElementById('apptRxDoctorRegNo');
         if (rx.doctor_reg_no) {
-          regEl.textContent = `Reg. No: ${rx.doctor_reg_no}`;
+          regEl.textContent = `REG NO- ${rx.doctor_reg_no}`;
           regEl.style.display = 'block';
         } else {
           regEl.style.display = 'none';
@@ -1642,7 +1696,8 @@
           sigEl.textContent = rx.digital_signature + (rx.prescription_code ? ` (${rx.prescription_code})` : '');
           sigEl.style.display = 'block';
         } else {
-          sigEl.style.display = 'none';
+          sigEl.textContent = (rx.doctor_name || 'Doctor') + (rx.prescription_code ? ` (${rx.prescription_code})` : '');
+          sigEl.style.display = 'block';
         }
 
         // Medications

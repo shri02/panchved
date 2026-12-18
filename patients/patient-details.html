@@ -749,35 +749,91 @@
       display: flex !important;
       align-items: center !important;
       justify-content: space-between !important;
-      gap: 16px !important;
-      padding-bottom: 14px !important;
+      gap: 20px !important;
+      background: #fdf6f2 !important;
+      padding: 18px 22px !important;
+      border-radius: 10px !important;
       border-bottom: 2px solid #723F1E !important;
       margin-bottom: 14px !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    #viewPrescriptionModal .rx-header-doctor {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 3px !important;
+      min-width: 0 !important;
+    }
+
+    #viewPrescriptionModal .rx-header-doc-name {
+      margin: 0 !important;
+      font-size: 1.55rem !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.03em !important;
+      color: #225c6f !important;
+      text-transform: uppercase !important;
+      line-height: 1.15 !important;
+    }
+
+    #viewPrescriptionModal .rx-header-doc-spec {
+      margin: 2px 0 0 !important;
+      font-size: 0.84rem !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.04em !important;
+      color: #1e3a46 !important;
+      text-transform: uppercase !important;
+    }
+
+    #viewPrescriptionModal .rx-header-doc-reg,
+    #viewPrescriptionModal .rx-header-doc-qual {
+      margin: 0 !important;
+      font-size: 0.82rem !important;
+      font-weight: 500 !important;
+      letter-spacing: 0.03em !important;
+      color: #1e3a46 !important;
+      text-transform: uppercase !important;
     }
 
     #viewPrescriptionModal .rx-logo-img {
-      height: 44px !important;
+      height: 76px !important;
       width: auto !important;
-    }
-
-    #viewPrescriptionModal .rx-document-title {
-      font-size: 1.35rem !important;
-      font-weight: 800 !important;
-      letter-spacing: 0.08em !important;
-      color: #723F1E !important;
-      margin: 0 !important;
-    }
-
-    #viewPrescriptionModal .rx-date-time-stamp {
-      text-align: right !important;
-      font-size: 0.85rem !important;
-      color: #475569 !important;
+      flex-shrink: 0 !important;
     }
 
     #viewPrescriptionModal .rx-patient-info-row {
       display: flex !important;
       flex-wrap: wrap !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 12px 18px !important;
+      background: #faf6ee !important;
+      border: 1px solid #ece5d9 !important;
+      border-radius: 8px !important;
+      padding: 10px 14px !important;
+      margin-bottom: 10px !important;
+      font-size: 0.9rem !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    #viewPrescriptionModal .rx-patient-info-left {
+      display: flex !important;
+      flex-wrap: wrap !important;
       gap: 18px !important;
+    }
+
+    #viewPrescriptionModal .rx-date-time-stamp {
+      display: flex !important;
+      align-items: center !important;
+      gap: 14px !important;
+      font-size: 0.84rem !important;
+      color: #475569 !important;
+    }
+
+    #viewPrescriptionModal .rx-date-time-stamp p {
+      margin: 0 !important;
+    }
       background: #faf6ee !important;
       border: 1px solid #ece5d9 !important;
       border-radius: 8px !important;
@@ -1004,15 +1060,13 @@
       }
 
       .prescription-top-header {
-        padding-bottom: 12px !important;
+        background: #fdf6f2 !important;
+        padding: 16px 20px !important;
+        border-radius: 10px !important;
         border-bottom: 2px solid #723F1E !important;
         margin-bottom: 12px !important;
-      }
-
-      .rx-document-title {
-        font-size: 18pt !important;
-        letter-spacing: 0.08em !important;
-        color: #723F1E !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
 
       .rx-patient-info-row {
@@ -1022,6 +1076,8 @@
         padding: 8px 14px !important;
         margin-bottom: 10px !important;
         font-size: 10pt !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
 
       .rx-vitals-strip {
@@ -1144,21 +1200,28 @@
     <div id="rxContentContainer">
       <!-- Prescription Top Header -->
       <header class="prescription-top-header">
+        <div class="rx-header-doctor">
+          <h2 class="rx-header-doc-name" id="rxDoctorName">DOCTOR</h2>
+          <p class="rx-header-doc-spec" id="rxDoctorSpec">AYURVEDIC MEDICINE</p>
+          <p class="rx-header-doc-reg" id="rxDoctorRegNo" style="display: none;"></p>
+          <p class="rx-header-doc-qual" id="rxDoctorQual" style="display: none;"></p>
+        </div>
         <div class="rx-logo-wrapper">
           <img src="../assets/logo.svg" alt="Ocayur Logo" class="rx-logo-img" />
-        </div>
-        <h2 class="rx-document-title" id="rxModalTitle">PRESCRIPTION</h2>
-        <div class="rx-date-time-stamp" id="rxDateTime">
-          <p id="rxDate">08/09/2026</p>
-          <p id="rxTime">11:20 AM</p>
         </div>
       </header>
 
       <!-- Patient Information Row -->
       <div class="rx-patient-info-row">
-        <span>Patient Name : <strong id="rxPatientName">--</strong></span>
-        <span>Gender : <strong id="rxPatientGender">--</strong></span>
-        <span>Age : <strong id="rxPatientAge">--</strong></span>
+        <div class="rx-patient-info-left">
+          <span>Patient Name : <strong id="rxPatientName">--</strong></span>
+          <span>Gender : <strong id="rxPatientGender">--</strong></span>
+          <span>Age : <strong id="rxPatientAge">--</strong></span>
+        </div>
+        <div class="rx-date-time-stamp" id="rxDateTime">
+          <p>Date: <strong id="rxDate">08/09/2026</strong></p>
+          <p>Time: <strong id="rxTime">11:20 AM</strong></p>
+        </div>
       </div>
 
       <!-- Vitals Strip (Eka Care Style) -->
@@ -1231,11 +1294,8 @@
       <!-- Prescription Document Footer -->
       <footer class="rx-footer-row">
         <div class="rx-doctor-referral">
-          <span class="ref-label">Prescribed By:</span>
-          <span class="ref-doctor" id="rxDoctorName">Doctor</span>
-          <span class="ref-specialty" id="rxDoctorSpec">Ayurvedic Medicine</span>
-          <span class="ref-specialty" id="rxDoctorRegNo" style="display: none; font-size: 12px; color: #64748b;"></span>
-          <span class="ref-specialty" id="rxDigitalSign" style="display: none; font-size: 12px; font-style: italic; color: #484831;"></span>
+          <span class="ref-label">Authorized Signature:</span>
+          <span class="ref-specialty" id="rxDigitalSign" style="font-size: 13px; font-weight: 600; font-style: italic; color: #484831;">--</span>
         </div>
         <div class="rx-contact-info" id="rxContactInfo">
           <span id="rxContactText">+91 7896543210 &nbsp;|&nbsp; care@ocayur.com</span>

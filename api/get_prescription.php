@@ -372,16 +372,48 @@ try {
         }
     }
 
-    // Resolve real doctor contact info if placeholder was stored
+    // Resolve real doctor contact info & profile details from `doctors` table
     $docPhone = $rxRecord['doctor_phone'] ?? '';
     $docEmail = $rxRecord['doctor_email'] ?? '';
     $docId = intval($rxRecord['doctor_id'] ?? 0);
-    if ($docId > 0 && (empty($docPhone) || $docPhone === '+91 7896543210' || empty($docEmail) || $docEmail === 'ocayursupport@gmail.com')) {
-        $docQ = mysqli_query($connection1, "SELECT `phone_number`, `email` FROM `doctors` WHERE `id` = {$docId} LIMIT 1");
-        if ($docQ && $dRow = mysqli_fetch_assoc($docQ)) {
-            if (!empty($dRow['phone_number'])) $docPhone = $dRow['phone_number'];
-            if (!empty($dRow['email'])) $docEmail = $dRow['email'];
+    $docNameRaw = trim((string)($rxRecord['doctor_name'] ?? ''));
+    $docExpertise = '';
+    $docArea = '';
+    $docQualification = '';
+    $docRegFromTable = '';
+
+    $dRow = null;
+    if ($docId > 0) {
+        $docStmt = mysqli_prepare($connection1, "SELECT * FROM `doctors` WHERE `id` = ? LIMIT 1");
+        if ($docStmt) {
+            mysqli_stmt_bind_param($docStmt, "i", $docId);
+            mysqli_stmt_execute($docStmt);
+            $docRes = mysqli_stmt_get_result($docStmt);
+            $dRow = mysqli_fetch_assoc($docRes) ?: null;
+            mysqli_stmt_close($docStmt);
         }
+    }
+    if (!$dRow && $docNameRaw !== '') {
+        $docStmt = mysqli_prepare($connection1, "SELECT * FROM `doctors` WHERE `full_name` = ? LIMIT 1");
+        if ($docStmt) {
+            mysqli_stmt_bind_param($docStmt, "s", $docNameRaw);
+            mysqli_stmt_execute($docStmt);
+            $docRes = mysqli_stmt_get_result($docStmt);
+            $dRow = mysqli_fetch_assoc($docRes) ?: null;
+            mysqli_stmt_close($docStmt);
+        }
+    }
+    if ($dRow) {
+        if ((empty($docPhone) || $docPhone === '+91 7896543210') && !empty($dRow['phone_number'])) {
+            $docPhone = $dRow['phone_number'];
+        }
+        if ((empty($docEmail) || $docEmail === 'ocayursupport@gmail.com') && !empty($dRow['email'])) {
+            $docEmail = $dRow['email'];
+        }
+        $docExpertise = trim((string)($dRow['expertise'] ?? ''));
+        $docArea = trim((string)($dRow['area'] ?? ''));
+        $docQualification = trim((string)($dRow['qualification'] ?? $dRow['qualifications'] ?? $dRow['degree'] ?? ''));
+        $docRegFromTable = trim((string)($dRow['reg_no'] ?? $dRow['registration_no'] ?? ''));
     }
 
     // Helper to decode JSON fields safely
@@ -444,8 +476,9 @@ try {
         'follow_up_notes' => $rxRecord['follow_up_notes'] ?? ($apptJsonFallback['follow_up_notes'] ?? ''),
         'referral' => $decodeJsonField($rxRecord['referral'] ?? null, $apptJsonFallback['referral'] ?? null),
         'doctor_name' => $rxRecord['doctor_name'] ?? 'Doctor',
-        'doctor_specialty' => $rxRecord['doctor_specialty'] ?? 'Ayurvedic Medicine',
-        'doctor_reg_no' => $rxRecord['doctor_reg_no'] ?? ($apptJsonFallback['doctor_reg_no'] ?? ''),
+        'doctor_specialty' => !empty($rxRecord['doctor_specialty']) ? $rxRecord['doctor_specialty'] : ($docExpertise ?: 'Ayurvedic Medicine'),
+        'doctor_qualification' => $docQualification ?: $docArea,
+        'doctor_reg_no' => !empty($rxRecord['doctor_reg_no']) ? $rxRecord['doctor_reg_no'] : (($apptJsonFallback['doctor_reg_no'] ?? '') ?: $docRegFromTable),
         'digital_signature' => $rxRecord['digital_signature'] ?? ($apptJsonFallback['digital_signature'] ?? ''),
         'include_qr' => isset($rxRecord['include_qr']) ? (bool)$rxRecord['include_qr'] : ($apptJsonFallback['include_qr'] ?? true),
         'doctor_phone' => $docPhone ?: '+91 7896543210',

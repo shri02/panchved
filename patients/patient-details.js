@@ -996,8 +996,17 @@ document.addEventListener('DOMContentLoaded', () => {
           }
           if (rxExamFindings) rxExamFindings.textContent = rx.examination_findings || 'None recorded';
           if (rxDoctorNotes) rxDoctorNotes.textContent = rx.notes || '--';
-          if (rxDoctorName) rxDoctorName.textContent = rx.doctor_name || 'Doctor';
-          if (rxDoctorSpec) rxDoctorSpec.textContent = rx.doctor_specialty || 'Ayurvedic Medicine';
+          if (rxDoctorName) rxDoctorName.textContent = (rx.doctor_name || 'Doctor').toUpperCase();
+          if (rxDoctorSpec) rxDoctorSpec.textContent = (rx.doctor_specialty || 'Ayurvedic Medicine').toUpperCase();
+          const rxDoctorQual = document.getElementById('rxDoctorQual');
+          if (rxDoctorQual) {
+            if (rx.doctor_qualification) {
+              rxDoctorQual.textContent = String(rx.doctor_qualification).toUpperCase();
+              rxDoctorQual.style.display = 'block';
+            } else {
+              rxDoctorQual.style.display = 'none';
+            }
+          }
 
           // Vitals Strip
           const rxVitalsStrip = document.getElementById('rxVitalsStrip');
@@ -1080,7 +1089,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const rxDoctorRegNo = document.getElementById('rxDoctorRegNo');
           if (rxDoctorRegNo) {
             if (rx.doctor_reg_no) {
-              rxDoctorRegNo.textContent = `Reg. No: ${rx.doctor_reg_no}`;
+              rxDoctorRegNo.textContent = `REG NO- ${rx.doctor_reg_no}`;
               rxDoctorRegNo.style.display = 'block';
             } else {
               rxDoctorRegNo.style.display = 'none';
@@ -1092,7 +1101,8 @@ document.addEventListener('DOMContentLoaded', () => {
               rxDigitalSign.textContent = rx.digital_signature + (rx.prescription_code ? ` (${rx.prescription_code})` : '');
               rxDigitalSign.style.display = 'block';
             } else {
-              rxDigitalSign.style.display = 'none';
+              rxDigitalSign.textContent = (rx.doctor_name || 'Doctor') + (rx.prescription_code ? ` (${rx.prescription_code})` : '');
+              rxDigitalSign.style.display = 'block';
             }
           }
           const dateVal = rx.date || '';
